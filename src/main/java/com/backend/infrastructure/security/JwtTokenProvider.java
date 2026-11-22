@@ -1,6 +1,7 @@
 package com.backend.infrastructure.security;
 
 import com.backend.domain.model.User;
+import com.backend.application.adapter.cache.Cache;
 import com.backend.application.adapter.security.TokenProvider;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -11,7 +12,6 @@ import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
@@ -26,7 +26,7 @@ public class JwtTokenProvider implements TokenProvider {
 
     private static final String BLACKLIST_PREFIX = "jwt:blacklist:";
 
-    private final StringRedisTemplate redisTemplate;
+    private final Cache cache;
 
     @Value("${jwt.secret}")
     private String jwtSecret;
@@ -91,15 +91,14 @@ public class JwtTokenProvider implements TokenProvider {
         Claims claims = parseClaims(token);
         long ttlMillis = claims.getExpiration().getTime() - System.currentTimeMillis();
         if (ttlMillis > 0) {
-            redisTemplate.opsForValue()
-                .set(BLACKLIST_PREFIX + claims.getId(), "1", Duration.ofMillis(ttlMillis));
+            cache.put(BLACKLIST_PREFIX + claims.getId(), "1", Duration.ofMillis(ttlMillis));
         }
     }
 
     @Override
     public boolean isRevoked(String token) {
         String id = parseClaims(token).getId();
-        return id != null && Boolean.TRUE.equals(redisTemplate.hasKey(BLACKLIST_PREFIX + id));
+        return id != null && cache.exists(BLACKLIST_PREFIX + id);
     }
 
     private Claims parseClaims(String token) {

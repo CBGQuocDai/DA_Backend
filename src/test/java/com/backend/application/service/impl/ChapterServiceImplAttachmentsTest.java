@@ -1,6 +1,6 @@
 package com.backend.application.service.impl;
 
-import com.backend.application.adapter.messaging.JobRegistry;
+import com.backend.application.adapter.cache.Cache;
 import com.backend.application.adapter.messaging.MessageQueue;
 import com.backend.application.adapter.realtime.AdminEventPublisher;
 import com.backend.application.adapter.repository.BookRepository;
@@ -47,7 +47,7 @@ class ChapterServiceImplAttachmentsTest {
             chapterRepository, mock(BookRepository.class), mock(ResponseMapper.class), mock(MessageQueue.class),
             new JacksonChapterContentService(), mock(CustomerBookRepository.class),
             mock(FileManagementService.class), mock(AdminEventPublisher.class), new PdfBoxService(), storage,
-            mock(JobRegistry.class));
+            mock(Cache.class));
 
     @Test
     void numbersAttachmentsAndPrefersEditorCaptions() throws IOException {

@@ -1,6 +1,6 @@
 package com.backend.application.service.impl;
 
-import com.backend.application.adapter.messaging.JobRegistry;
+import com.backend.application.adapter.cache.Cache;
 import com.backend.domain.valueobject.*;
 import com.backend.application.service.FileManagementService;
 import com.backend.application.dto.request.book.chapter.ChapterUploadAudioRequest;
@@ -31,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.UncheckedIOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,6 +46,11 @@ import static com.backend.application.service.impl.TransactionHooks.afterCommit;
 @Slf4j
 public class ChapterServiceImpl implements ChapterService {
 
+    /** Mã job TTS đang chạy của từng chương; kết quả mang mã khác (job đã hủy hoặc đã bị thay) bị bỏ qua. */
+    private static final String JOB_KEY_PREFIX = "job:chapter:";
+    /** Đủ dài cho job xếp hàng lâu; hết hạn thì kết quả được nhận như job không có mã. */
+    private static final Duration JOB_TTL = Duration.ofDays(1);
+
     private final ChapterRepository chapterRepository;
     private final BookRepository bookRepository;
     private final ResponseMapper responseMapper;
@@ -55,7 +61,7 @@ public class ChapterServiceImpl implements ChapterService {
     private final AdminEventPublisher adminEventPublisher;
     private final PdfService pdfService;
     private final StorageService storageService;
-    private final JobRegistry jobRegistry;
+    private final Cache cache;
 
     @Override
     @Transactional(readOnly = true)
@@ -139,7 +145,7 @@ public class ChapterServiceImpl implements ChapterService {
         chapter.setReadingSpeed(readingSpeed);
         chapterRepository.update(chapter);
         // Ghi trước khi gửi job để kết quả về sớm vẫn thấy mã; giao dịch rollback thì mã thừa vô hại vì chương không ở PROCESSING_AUDIO
-        jobRegistry.put(chapter.getId(), jobId);
+        cache.put(jobKey(chapter.getId()), jobId, JOB_TTL);
 
         log.info("Queueing audio for book {} with voiceId {} and chapter {} at speed {}",
                 book.getId(), book.getVoice() != null ? book.getVoice().getId() : null, chapter.getId(), readingSpeed);
@@ -211,7 +217,7 @@ public class ChapterServiceImpl implements ChapterService {
                 .toList();
         List<String> cancelledJobs = merging.stream()
                 .filter(chapter -> chapter.getStatus() == ChapterStatus.PROCESSING_AUDIO)
-                .flatMap(chapter -> jobRegistry.find(chapter.getId()).stream())
+                .flatMap(chapter -> cache.get(jobKey(chapter.getId())).stream())
                 .toList();
         Chapter kept = merging.getFirst();
         kept.setContent(chapterContentService.merge(merging));
@@ -229,7 +235,7 @@ public class ChapterServiceImpl implements ChapterService {
         }
 
         afterCommit(() -> {
-            merging.forEach(chapter -> jobRegistry.remove(chapter.getId()));
+            merging.forEach(chapter -> cache.delete(jobKey(chapter.getId())));
             cancelledJobs.forEach(messageQueue::cancel);
         });
         log.info("Merged chapters {} of book {} into chapter {}", ids, bookId, kept.getId());
@@ -320,7 +326,7 @@ public class ChapterServiceImpl implements ChapterService {
             return;
         }
         // Worker bản cũ không gửi jobId, hoặc mã trên Redis đã hết hạn: vẫn nhận kết quả, chỉ mất khả năng phát hiện job đã bị hủy
-        String currentJobId = jobRegistry.find(chapter.getId()).orElse(null);
+        String currentJobId = cache.get(jobKey(chapter.getId())).orElse(null);
         if (result.getJobId() != null && currentJobId != null && !result.getJobId().equals(currentJobId)) {
             // Job đã bị hủy (gộp chương) hoặc đã bị thay bằng một lần tạo audio mới
             log.warn("TTS result of job {} for chapter {} is stale, ignoring", result.getJobId(), chapter.getId());
@@ -337,9 +343,13 @@ public class ChapterServiceImpl implements ChapterService {
         chapterRepository.update(chapter);
         // Sau khi commit: trang admin không đọc lại phải trạng thái cũ, và giao dịch rollback thì không có gì bị gửi đi
         afterCommit(() -> {
-            jobRegistry.remove(chapter.getId());
+            cache.delete(jobKey(chapter.getId()));
             adminEventPublisher.chapterStatusChanged(chapter.getBookId(), chapter.getId(),
                     chapter.getStatus(), chapter.getAudioUrl(), chapter.getDuration());
         });
+    }
+
+    private static String jobKey(Long chapterId) {
+        return JOB_KEY_PREFIX + chapterId;
     }
 }
