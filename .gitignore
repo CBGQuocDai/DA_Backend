@@ -47,3 +47,7 @@ src/main/resources/storage_key.json
 
 .mcp.json
 .remember
+
+# Python
+__pycache__/
+*.pyc
