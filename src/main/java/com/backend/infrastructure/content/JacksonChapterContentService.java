@@ -107,6 +107,62 @@ public class JacksonChapterContentService implements ChapterContentService {
     }
 
     @Override
+    public String chatText(String content) {
+        String sanitized = sanitize(content);
+        if (StringUtils.isBlank(sanitized)) {
+            return "";
+        }
+        StringBuilder result = new StringBuilder();
+        for (JsonNode block : readBlocks(sanitized)) {
+            JsonNode attrs = block.path("attrs");
+            switch (typeOf(block)) {
+                case "paragraph" -> appendParagraphChatText(result, block);
+                case "table" -> appendTableChatText(result, attrs);
+                case "image" -> appendImageChatText(result, attrs);
+                case "pageBreak" -> {
+                    // Ngắt trang chỉ phục vụ trình bày/PDF, không đưa vào ngữ cảnh hỏi đáp.
+                }
+                default -> throw new BusinessException(BusinessError.CHAPTER_CONTENT_INVALID);
+            }
+        }
+        return result.toString().strip();
+    }
+
+    private static void appendParagraphChatText(StringBuilder result, JsonNode block) {
+        for (JsonNode child : block.path("content")) {
+            result.append(child.path("text").asString(""));
+        }
+        result.append('\n');
+    }
+
+    private static void appendTableChatText(StringBuilder result, JsonNode attrs) {
+        result.append("[Bảng] ").append(extractDescription(attrs)).append('\n');
+        for (JsonNode row : attrs.path("rows")) {
+            boolean first = true;
+            for (JsonNode cell : row) {
+                if (!first) {
+                    result.append(" | ");
+                }
+                result.append(cell.asString(""));
+                first = false;
+            }
+            result.append('\n');
+        }
+    }
+
+    private static void appendImageChatText(StringBuilder result, JsonNode attrs) {
+        String description = extractDescription(attrs);
+        if (!description.isBlank()) {
+            result.append("[Mô tả ảnh, chưa phân tích ảnh] ").append(description).append('\n');
+        }
+    }
+
+    private static String extractDescription(JsonNode attrs) {
+        String caption = attrs.path("caption").asString("").strip();
+        return caption.isEmpty() ? attrs.path("description").asString("").strip() : caption;
+    }
+
+    @Override
     public String merge(List<Chapter> chapters) {
         ObjectNode doc = JSON.createObjectNode().put("type", "doc");
         ArrayNode blocks = doc.putArray("content");

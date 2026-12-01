@@ -48,6 +48,13 @@ public interface ChapterContentService {
     List<ChapterAttachment> attachments(String content);
 
     /**
+     * Trích xuất văn bản thuần phục vụ hỏi đáp AI (bao gồm bảng dạng text và mô tả ảnh, không kèm URL hay đường dẫn lưu trữ).
+     *
+     * @throws com.backend.domain.exception.BusinessException nếu tài liệu không hợp lệ
+     */
+    String chatText(String content);
+
+    /**
      * Tài liệu gộp nội dung các chương theo thứ tự: từ chương thứ hai, mỗi chương mở đầu bằng dòng tiêu đề của nó.
      *
      * @throws com.backend.domain.exception.BusinessException nếu một tài liệu không hợp lệ

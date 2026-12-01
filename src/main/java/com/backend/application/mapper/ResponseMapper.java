@@ -8,6 +8,8 @@ import com.backend.application.dto.response.book.BookResponse;
 import com.backend.application.dto.response.category.CategoryResponse;
 import com.backend.application.dto.response.chapter.ChapterResponse;
 import com.backend.application.dto.response.chapter.CustomerChapterResponse;
+import com.backend.application.dto.response.chat.ChapterChatConversationResponse;
+import com.backend.application.dto.response.chat.ChapterChatMessageResponse;
 import com.backend.application.dto.response.customer.CustomerProfileResponse;
 import com.backend.application.dto.response.file.FileResponse;
 import com.backend.application.dto.response.payment.PaymentResponse;
@@ -24,6 +26,8 @@ import com.backend.domain.model.BookStat;
 import com.backend.domain.model.Category;
 import com.backend.domain.model.CategoryStat;
 import com.backend.domain.model.Chapter;
+import com.backend.domain.model.ChapterChatConversation;
+import com.backend.domain.model.ChapterChatMessage;
 import com.backend.domain.model.Customer;
 import com.backend.domain.exception.BusinessException;
 import com.backend.domain.valueobject.BusinessError;
@@ -257,5 +261,24 @@ public class ResponseMapper {
 
     private static <T, R> List<R> mapList(List<T> items, Function<T, R> mapper) {
         return items == null ? null : items.stream().map(mapper).toList();
+    }
+
+    public ChapterChatConversationResponse toChapterChatConversation(ChapterChatConversation conversation) {
+        return new ChapterChatConversationResponse(
+                conversation.id(),
+                conversation.bookId(),
+                conversation.chapterId(),
+                conversation.createdAt(),
+                conversation.updatedAt());
+    }
+
+    public ChapterChatMessageResponse toChapterChatMessage(ChapterChatMessage message) {
+        return new ChapterChatMessageResponse(
+                message.id(),
+                message.message(),
+                message.answer(),
+                message.inputTokens(),
+                message.outputTokens(),
+                message.createdAt());
     }
 }
