@@ -2,7 +2,9 @@ package com.backend.presentation.controller;
 
 import com.backend.application.service.CustomerBookService;
 import com.backend.application.service.BookService;
+import com.backend.application.service.ChapterChatService;
 import com.backend.application.service.CustomerService;
+import com.backend.application.dto.request.chat.ChapterChatMessageRequest;
 import com.backend.application.dto.request.user.LoginRequest;
 import com.backend.application.dto.request.user.RegisterRequest;
 import com.backend.application.dto.request.user.ChangePasswordRequest;
@@ -10,6 +12,8 @@ import com.backend.application.dto.request.user.customer.CustomerUpdateAvatarReq
 import com.backend.application.dto.request.user.customer.CustomerUpdateProfileRequest;
 import com.backend.presentation.dto.ApiResponse;
 import com.backend.application.dto.response.book.BookResponse;
+import com.backend.application.dto.response.chat.ChapterChatConversationResponse;
+import com.backend.application.dto.response.chat.ChapterChatMessageResponse;
 import com.backend.application.dto.response.customer.CustomerProfileResponse;
 import com.backend.application.dto.response.user.LoginResponse;
 import com.backend.application.dto.response.user.RegisterResponse;
@@ -34,6 +38,7 @@ public class CustomerController {
     private final CustomerService customerService;
     private final CustomerBookService customerBookService;
     private final BookService bookService;
+    private final ChapterChatService chapterChatService;
 
     // API gợi ý sách cá nhân hóa theo thể loại cho khách hàng đã đăng nhập
     @GetMapping("/recommendations")
@@ -108,5 +113,52 @@ public class CustomerController {
                 .message("Kiểm tra quyền sở hữu sách thành công")
                 .data(Map.of("purchased", purchased))
                 .build());
+    }
+
+    @GetMapping("/books/{bookId}/chapters/{chapterId}/chat/conversations")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<ApiResponse<List<ChapterChatConversationResponse>>> getChatConversations(
+            @AuthenticationPrincipal Long customerId,
+            @PathVariable Long bookId,
+            @PathVariable Long chapterId) {
+        List<ChapterChatConversationResponse> result = chapterChatService.getChatConversations(customerId, bookId, chapterId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.<List<ChapterChatConversationResponse>>builder().data(result).build());
+    }
+
+    @PostMapping("/books/{bookId}/chapters/{chapterId}/chat/conversations")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<ApiResponse<ChapterChatConversationResponse>> createChatConversation(
+            @AuthenticationPrincipal Long customerId,
+            @PathVariable Long bookId,
+            @PathVariable Long chapterId) {
+        ChapterChatConversationResponse result = chapterChatService.createChatConversation(customerId, bookId, chapterId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.<ChapterChatConversationResponse>builder().data(result).build());
+    }
+
+    @GetMapping("/chat/conversations/{id}/messages")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<ApiResponse<List<ChapterChatMessageResponse>>> getChatMessages(
+            @AuthenticationPrincipal Long customerId,
+            @PathVariable Long id) {
+        List<ChapterChatMessageResponse> messages = chapterChatService.getChatMessages(customerId, id);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.<List<ChapterChatMessageResponse>>builder().data(messages).build());
+    }
+
+    @PostMapping("/chat/conversations/{id}/messages")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<ApiResponse<ChapterChatMessageResponse>> sendChatMessage(
+            @AuthenticationPrincipal Long customerId,
+            @PathVariable Long id,
+            @Valid @RequestBody ChapterChatMessageRequest request) {
+        ChapterChatMessageResponse result = chapterChatService.send(customerId, id, request);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.<ChapterChatMessageResponse>builder().data(result).build());
     }
 }

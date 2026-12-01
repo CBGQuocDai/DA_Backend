@@ -9,6 +9,13 @@ public enum BusinessError {
     ERROR_NOT_DEFINE(5000, "Hệ thống đang gặp sự cố, vui lòng thử lại sau",
         HttpStatus.INTERNAL_SERVER_ERROR),
     NOT_FOUND(4040, "Không tìm thấy tài nguyên", HttpStatus.NOT_FOUND),
+    CHAT_UNAVAILABLE(5031, "Trợ lý AI đang tạm thời không khả dụng, vui lòng thử lại sau",
+        HttpStatus.SERVICE_UNAVAILABLE),
+    CHAT_EMPTY_RESPONSE(5021, "Trợ lý AI chưa tạo được câu trả lời, vui lòng thử câu hỏi khác",
+        HttpStatus.BAD_GATEWAY),
+    CHAT_CONVERSATION_NOT_FOUND(4400, "Không tìm thấy cuộc trò chuyện", HttpStatus.NOT_FOUND),
+    CHAT_CONTEXT_TOO_LONG(4402, "Nội dung chương vượt giới hạn hỏi đáp hiện tại", HttpStatus.PAYLOAD_TOO_LARGE),
+    CHAT_CONTENT_EMPTY(4403, "Chương chưa có văn bản để hỏi đáp", HttpStatus.UNPROCESSABLE_ENTITY),
 
     // HTTP / Routing errors
     ENDPOINT_NOT_FOUND(4041, "Endpoint không tồn tại", HttpStatus.NOT_FOUND),
