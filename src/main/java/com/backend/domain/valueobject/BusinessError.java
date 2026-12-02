@@ -77,6 +77,9 @@ public enum BusinessError {
     CATEGORY_IN_USE(4024, "Thể loại đang được gán cho sách, hãy gỡ khỏi sách trước khi xóa", HttpStatus.CONFLICT),
     CATEGORY_EXISTED(4025, "Tên thể loại đã tồn tại", HttpStatus.CONFLICT),
 
+//  Voice error
+    VOICE_IN_USE(4027, "Giọng đọc đang được gán cho sách, hãy đổi giọng đọc của sách trước khi xóa", HttpStatus.CONFLICT),
+
 //  Admin account error
     PASSWORD_UNCHANGED(4026, "Mật khẩu mới phải khác mật khẩu hiện tại", HttpStatus.BAD_REQUEST),
     ;

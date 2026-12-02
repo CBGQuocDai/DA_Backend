@@ -21,7 +21,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -117,7 +116,12 @@ public class VoiceServiceImpl implements VoiceService {
     }
 
     @Override
+    @Transactional
     public void deleteVoice(Long voiceId) {
+        // Khóa ngoại books.voice_id sẽ chặn lệnh xóa; báo lý do rõ ràng thay vì lỗi hệ thống
+        if (voiceRepository.isUsedByAnyBook(voiceId)) {
+            throw new BusinessException(BusinessError.VOICE_IN_USE);
+        }
         voiceRepository.deleteById(voiceId);
     }
 }
