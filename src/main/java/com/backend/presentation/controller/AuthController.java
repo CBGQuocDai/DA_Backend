@@ -1,6 +1,6 @@
 package com.backend.presentation.controller;
 
-import com.backend.application.dto.request.user.ChangePasswordRequest;
+import com.backend.application.dto.request.user.AdminChangePasswordRequest;
 import com.backend.application.service.CustomerService;
 import com.backend.presentation.dto.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,8 +37,8 @@ public class AuthController {
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(@AuthenticationPrincipal Long userId,
-                                           @Validated @RequestBody ChangePasswordRequest request) {
-        userService.changePassword(userId, request);
+                                           @Validated @RequestBody AdminChangePasswordRequest request) {
+        userService.changePassword(userId, request.toChangePasswordRequest());
         return ResponseEntity.ok(ApiResponse.<Void>builder().message("Đổi mật khẩu thành công").build());
     }
 }
