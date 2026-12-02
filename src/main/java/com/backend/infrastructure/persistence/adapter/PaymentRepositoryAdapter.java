@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.YearMonth;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,8 +48,8 @@ public class PaymentRepositoryAdapter implements PaymentRepository {
     }
 
     @Override
-    public List<MonthlyTotal> sumPaidByMonth(Instant from, ZoneId zone) {
-        return toMonthlyTotals(jpaPaymentRepository.sumPaidByMonth(from, zone.getId()));
+    public List<MonthlyTotal> sumPaidByMonth(Instant from, ZoneOffset offset) {
+        return toMonthlyTotals(jpaPaymentRepository.sumPaidByMonth(from, offset.getTotalSeconds()));
     }
 
     private static List<MonthlyTotal> toMonthlyTotals(List<MonthlyTotalProjection> rows) {

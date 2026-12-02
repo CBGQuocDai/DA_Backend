@@ -45,6 +45,6 @@ public interface BookService {
     /** Lấy danh sách sách tương tự (cùng thể loại hoặc cùng tác giả) với sách đang xem. */
     List<BookResponse> getSimilarBooks(Long bookId, int limit);
 
-    /** Admin dashboard: the most purchased books in the period, each with the period before it. */
-    List<BookResponse> getBestsellers(BestsellerPeriod period);
+    /** Admin dashboard: one page of books bought in the period, most purchased first, each with the period before it. */
+    PageResponse<BookResponse> getBestsellers(BestsellerPeriod period, int page, int size);
 }

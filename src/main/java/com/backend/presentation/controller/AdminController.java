@@ -10,6 +10,7 @@ import com.backend.application.service.StatisticsService;
 import com.backend.domain.valueobject.BestsellerPeriod;
 import com.backend.presentation.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 @RestController
 @RequestMapping("/admin")
@@ -38,13 +42,16 @@ public class AdminController {
 //    endpoint thống kê doanh thu
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/statistics")
-    public ResponseEntity<ApiResponse<StatisticsResponse>> getStatistics(@RequestParam(defaultValue = "12") int months) {
+    public ResponseEntity<ApiResponse<StatisticsResponse>> getStatistics(
+            @RequestParam(defaultValue = "12") int months,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime at) {
+        ZoneOffset offset = at != null ? at.getOffset() : ZoneOffset.UTC;
         return ResponseEntity.ok(ApiResponse.<StatisticsResponse>builder()
-                .data(statisticsService.getStatistics(months))
+                .data(statisticsService.getStatistics(months, offset))
                 .build());
     }
 
-//    endpoint thống kê sách bán chạy
+//    endpoint tổng lượt mua trong kỳ, so với kỳ liền trước
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/statistics/purchases")
     public ResponseEntity<ApiResponse<PurchaseTrendResponse>> getPurchaseTrend(

@@ -55,10 +55,10 @@ import static com.backend.application.service.impl.TransactionHooks.afterCommit;
 public class BookServiceImpl implements BookService {
 
     /** Books listed in the dashboard's bestseller section. */
-    private static final int BESTSELLER_LIMIT = 10;
     private static final Map<String, String> OCR_IMAGE_EXTENSIONS = Map.of(
             "image/png", "png", "image/jpeg", "jpg", "image/webp", "webp", "image/gif", "gif");
     private static final int MAX_RECOMMENDATION_LIMIT = 30;
+    private static final int MAX_BESTSELLER_PAGE_SIZE = 100;
 
     private final BookRepository bookRepository;
     private final CustomerRepository customerRepository;
@@ -361,8 +361,10 @@ public class BookServiceImpl implements BookService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookResponse> getBestsellers(BestsellerPeriod period) {
-        return bookRepository.findBestsellers(period.endingAt(Instant.now()), BESTSELLER_LIMIT)
-                .stream().map(responseMapper::toBookResponse).toList();
+    public PageResponse<BookResponse> getBestsellers(BestsellerPeriod period, int page, int size) {
+        return responseMapper.toPageResponse(
+                bookRepository.findBestsellers(period.endingAt(Instant.now()),
+                        Math.max(page, 0), Math.clamp(size, 1, MAX_BESTSELLER_PAGE_SIZE)),
+                responseMapper::toBookResponse);
     }
 }

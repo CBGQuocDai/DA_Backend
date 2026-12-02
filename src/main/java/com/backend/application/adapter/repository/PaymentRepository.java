@@ -5,7 +5,7 @@ import com.backend.domain.valueobject.MonthlyTotal;
 import com.backend.domain.valueobject.PaymentStatus;
 
 import java.time.Instant;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,6 +19,9 @@ public interface PaymentRepository {
     /** Lưu dữ liệu và trả về giao dịch thanh toán đã lưu. */
     Payment save(Payment payment);
 
-    /** Tổng hợp thanh toán thành công theo tháng từ from, theo múi giờ zone; bỏ qua tháng trống. */
-    List<MonthlyTotal> sumPaidByMonth(Instant from, ZoneId zone);
+    /**
+     * Tổng hợp thanh toán thành công theo tháng từ from; thời điểm UTC trong DB được dời theo offset
+     * (độ lệch múi giờ của client) trước khi chia tháng. Bỏ qua tháng trống.
+     */
+    List<MonthlyTotal> sumPaidByMonth(Instant from, ZoneOffset offset);
 }

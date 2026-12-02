@@ -3,7 +3,7 @@ package com.backend.application.dto.response.statistics;
 import lombok.Builder;
 import lombok.Getter;
 
-/** All purchases in a period (paid or free), against the period right before it. */
+/** All purchases in a period, against the period right before it. */
 @Getter
 @Builder
 public class PurchaseTrendResponse {

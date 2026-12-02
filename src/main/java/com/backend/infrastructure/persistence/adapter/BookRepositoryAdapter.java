@@ -15,6 +15,7 @@ import com.backend.infrastructure.persistence.mapper.BookMapper;
 import com.backend.infrastructure.persistence.mapper.BookStatMapper;
 import com.backend.infrastructure.persistence.mapper.ChapterMapper;
 import com.backend.infrastructure.persistence.projection.BookListProjection;
+import com.backend.infrastructure.persistence.projection.BookSalesProjection;
 import com.backend.infrastructure.persistence.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -227,11 +228,18 @@ public class BookRepositoryAdapter implements BookRepository {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BookStat> findBestsellers(BestsellerPeriod.Window window, int limit) {
-        return jpaBookRepository.findBestsellers(window.since(), window.from(), window.to(), PageRequest.of(0, limit))
-                .stream()
-                .map(row -> bookStatMapper.toBookStat(row, window.hasPrevious()))
-                .toList();
+    public PageResponse<BookStat> findBestsellers(BestsellerPeriod.Window window, int page, int size) {
+        Page<BookSalesProjection> result = jpaBookRepository.findBestsellers(
+                window.since(), window.from(), window.to(), PageRequest.of(page, size));
+        return PageResponse.<BookStat>builder()
+                .content(result.getContent().stream()
+                        .map(row -> bookStatMapper.toBookStat(row, window.hasPrevious()))
+                        .toList())
+                .total((int) result.getTotalElements())
+                .totalPage(result.getTotalPages())
+                .page(page)
+                .pageSize(size)
+                .build();
     }
 
     // Lấy danh sách sách mới nhất đã xuất bản

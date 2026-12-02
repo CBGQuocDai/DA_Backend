@@ -23,6 +23,8 @@ import java.util.Optional;
 @Repository
 public interface JpaBookRepository extends JpaRepository<JpaBookEntity, Long> {
 
+    boolean existsByVoiceId(Long voiceId);
+
     /**
      * Khung query cơ bản cho thẻ sách gợi ý: chỉ lấy sách đã xuất bản (PUBLISHED),
      * tính điểm đánh giá trung bình và số lượt đánh giá, không nạp nội dung nặng.
@@ -187,8 +189,9 @@ public interface JpaBookRepository extends JpaRepository<JpaBookEntity, Long> {
     /**
      * Lấy sách được mua trong [from, to), lượt mua giảm dần, kèm lượt mua kỳ trước [since, from);
      * quét một lần trong [since, to) và chia hai kỳ tại {@code from}.
+     * Đếm tổng chỉ cần sách có lượt mua trong [from, to), nên countQuery không dùng {@code since}.
      */
-    @Query("""
+    @Query(value = """
         SELECT b.id AS id, b.title AS title, b.price AS price, b.coverImage AS coverImage,
                SUM(CASE WHEN cb.purchaseAt >= :from THEN 1 ELSE 0 END) AS purchases,
                SUM(CASE WHEN cb.purchaseAt < :from THEN 1 ELSE 0 END) AS previousPurchases
@@ -197,8 +200,12 @@ public interface JpaBookRepository extends JpaRepository<JpaBookEntity, Long> {
         GROUP BY b.id, b.title, b.price, b.coverImage
         HAVING SUM(CASE WHEN cb.purchaseAt >= :from THEN 1 ELSE 0 END) > 0
         ORDER BY SUM(CASE WHEN cb.purchaseAt >= :from THEN 1 ELSE 0 END) DESC, b.id DESC
+        """,
+        countQuery = """
+        SELECT COUNT(DISTINCT cb.book.id) FROM JpaCustomerBookEntity cb
+        WHERE cb.purchaseAt >= :from AND cb.purchaseAt < :to
         """)
-    List<BookSalesProjection> findBestsellers(@Param("since") Instant since,
+    Page<BookSalesProjection> findBestsellers(@Param("since") Instant since,
         @Param("from") Instant from,
         @Param("to") Instant to, Pageable pageable);
 

@@ -42,10 +42,12 @@ public class BookController {
     //    endpoint thông kê sách bán chạy
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/bestsellers")
-    public ResponseEntity<ApiResponse<List<BookResponse>>> getBestsellers(
-        @RequestParam(defaultValue = "MONTH") BestsellerPeriod period) {
-        return ResponseEntity.ok(ApiResponse.<List<BookResponse>>builder()
-            .data(bookService.getBestsellers(period))
+    public ResponseEntity<ApiResponse<PageResponse<BookResponse>>> getBestsellers(
+        @RequestParam(defaultValue = "MONTH") BestsellerPeriod period,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(ApiResponse.<PageResponse<BookResponse>>builder()
+            .data(bookService.getBestsellers(period, page, size))
             .build());
     }
 

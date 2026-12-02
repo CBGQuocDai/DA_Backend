@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.YearMonth;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -36,7 +36,6 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class StatisticsServiceImpl implements StatisticsService {
 
-    static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     static final int MAX_MONTHS = 24;
 
     private final PaymentRepository paymentRepository;
@@ -46,8 +45,9 @@ public class StatisticsServiceImpl implements StatisticsService {
     private final BookRepository bookRepository;
 
     @Override
-    public StatisticsResponse getStatistics(int months) {
-        return build(Math.clamp(months, 1, MAX_MONTHS), YearMonth.now(ZONE));
+    public StatisticsResponse getStatistics(int months, ZoneOffset offset) {
+        // Giờ lấy theo đồng hồ server, client chỉ quyết định độ lệch, nên máy client chỉnh sai giờ cũng không làm lệch tháng
+        return build(Math.clamp(months, 1, MAX_MONTHS), YearMonth.from(Instant.now().atOffset(offset)), offset);
     }
 
     @Override
@@ -55,12 +55,12 @@ public class StatisticsServiceImpl implements StatisticsService {
         return purchaseTrend(period, Instant.now());
     }
 
-    StatisticsResponse build(int months, YearMonth current) {
+    StatisticsResponse build(int months, YearMonth current, ZoneOffset offset) {
         // Reach back to last month even for a 1-month chart, so this month always has something to compare with
         YearMonth first = current.minusMonths(Math.max(months, 2) - 1L);
-        Instant from = first.atDay(1).atStartOfDay(ZONE).toInstant();
+        Instant from = first.atDay(1).atStartOfDay().toInstant(offset);
         // One grouped query gives both: each purchase is one paid payment
-        Map<YearMonth, MonthlyTotal> paid = byMonth(paymentRepository.sumPaidByMonth(from, ZONE));
+        Map<YearMonth, MonthlyTotal> paid = byMonth(paymentRepository.sumPaidByMonth(from, offset));
         Function<YearMonth, MonthlyTotal> paidIn = month -> paid.getOrDefault(month, new MonthlyTotal(month, 0, BigDecimal.ZERO));
 
         List<MonthPoint> points = new ArrayList<>(months);

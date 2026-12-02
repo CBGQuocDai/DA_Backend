@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
-/** Admin dashboard figures. Months and "this month" follow Vietnam time (Asia/Ho_Chi_Minh). */
+/** Admin dashboard figures. Months and "this month" follow the client's local time (the offset it sent). */
 @Getter
 @Builder
 public class StatisticsResponse {
