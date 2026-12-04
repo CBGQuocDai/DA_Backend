@@ -24,9 +24,6 @@ public class JpaCustomerBookEntity {
   @Column(name = "purchase_at", nullable = false)
   private Instant purchaseAt;
 
-  @Column(name = "is_read_complete", nullable = false)
-  private Boolean isReadComplete;
-
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "customer_id", insertable = false, updatable = false)
   private JpaCustomerEntity customer;

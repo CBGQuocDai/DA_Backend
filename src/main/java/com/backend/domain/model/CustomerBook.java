@@ -14,5 +14,4 @@ public class CustomerBook {
     private Long customerId;
     private Long bookId;
     private Instant purchaseAt;
-    private Boolean isReadComplete;
 }

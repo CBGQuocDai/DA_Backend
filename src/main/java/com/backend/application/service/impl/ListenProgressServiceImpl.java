@@ -44,7 +44,7 @@ public class ListenProgressServiceImpl implements ListenProgressService {
         return response(customerId, bookId, chapters, owned);
     }
 
-    // Lưu tiến độ nghe chương: kiểm tra quyền nghe (mua/nghe thử 3 chương), khóa giao dịch chống xung đột, cập nhật đọc xong sách
+    // Kiểm tra quyền nghe và lưu tiến độ chương trong giao dịch.
     @Override
     @Transactional
     public BookProgressResponse saveProgress(Long customerId, Long bookId,
@@ -55,7 +55,7 @@ public class ListenProgressServiceImpl implements ListenProgressService {
             || request.getLastPlayAt() < 0) {
             throw new BusinessException(BusinessError.VALIDATION_FAILED);
         }
-        // tránh xung đột khi tạo mới hoặc cập nhật hoàn thành sách.
+        // Khóa theo khách hàng để tránh xung đột khi lưu tiến độ đồng thời.
         customerRepository.findByIdForUpdate(customerId)
             .orElseThrow(() -> new BusinessException(BusinessError.USER_NOT_FOUND));
         requirePublishedBook(bookId);
@@ -94,11 +94,7 @@ public class ListenProgressServiceImpl implements ListenProgressService {
         progress.setIsComplete(previouslyComplete || Boolean.TRUE.equals(request.getIsComplete()));
         progress.setUpdatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         progressRepository.save(progress);
-        var result = response(customerId, bookId, chapters, owned);
-        if (owned) {
-            customerBookRepository.updateReadComplete(customerId, bookId, result.isBookComplete());
-        }
-        return result;
+        return response(customerId, bookId, chapters, owned);
     }
 
     // Tổng hợp dữ liệu phản hồi tiến độ sách và kiểm tra điều kiện hoàn thành sách

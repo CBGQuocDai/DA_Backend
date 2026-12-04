@@ -4,7 +4,6 @@ import com.backend.infrastructure.persistence.entity.JpaCustomerBookEntity;
 import com.backend.infrastructure.persistence.projection.PeriodCountProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -19,13 +18,6 @@ public interface JpaCustomerBookRepository extends JpaRepository<JpaCustomerBook
     void deleteByBookId(Long bookId);
 
     boolean existsByCustomerIdAndBookId(Long customerId, Long bookId);
-
-    // Cập nhật trạng thái hoàn thành nghe cuốn sách của khách hàng
-    @Modifying
-    @Query("UPDATE JpaCustomerBookEntity cb SET cb.isReadComplete = :complete "
-        + "WHERE cb.customerId = :customerId AND cb.bookId = :bookId")
-    void updateReadComplete(@Param("customerId") Long customerId, @Param("bookId") Long bookId,
-        @Param("complete") boolean complete);
 
     /**
      * Đếm lượt sở hữu trong kỳ [from, to) và kỳ trước [since, from) bằng một lượt quét [since,

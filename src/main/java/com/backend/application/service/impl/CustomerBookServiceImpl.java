@@ -50,7 +50,6 @@ public class CustomerBookServiceImpl implements CustomerBookService {
                 .customerId(customerId)
                 .bookId(bookId)
                 .purchaseAt(Instant.now())
-                .isReadComplete(false)
                 .build());
     }
 
