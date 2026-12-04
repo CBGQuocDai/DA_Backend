@@ -6,7 +6,5 @@ public record ChapterChatMessageResponse(
         Long id,
         String message,
         String answer,
-        Integer inputTokens,
-        Integer outputTokens,
         Instant createdAt) {
 }

@@ -10,7 +10,6 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,7 +58,7 @@ public class GeminiChapterChatGateway implements ChapterChatGateway {
     }
 
     @Override
-    public Completion answer(ChapterChatGateway.Prompt input) {
+    public String answer(ChapterChatGateway.Prompt input) {
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(SYSTEM_INSTRUCTIONS));
         messages.add(new UserMessage(
@@ -103,10 +102,6 @@ public class GeminiChapterChatGateway implements ChapterChatGateway {
             throw new BusinessException(BusinessError.CHAT_EMPTY_RESPONSE);
         }
 
-        Usage usage = response.getMetadata().getUsage();
-        boolean hasUsage = usage != null && usage.getTotalTokens() != null && usage.getTotalTokens() > 0;
-        Integer inputTokens = hasUsage ? usage.getPromptTokens() : null;
-        Integer outputTokens = hasUsage ? usage.getCompletionTokens() : null;
-        return new Completion(answer.strip(), inputTokens, outputTokens);
+        return answer.strip();
     }
 }

@@ -93,8 +93,8 @@ public class ChapterChatServiceImpl implements ChapterChatService {
         String chapterText = loadChapterText(scope.chapterId());
         String question = request.message().strip();
 
-        ChapterChatGateway.Completion result = callAi(scope, chapterText, buildRecentHistory(conversationId), question);
-        if (result == null || result.answer() == null || result.answer().isBlank()) {
+        String answer = callAi(scope, chapterText, buildRecentHistory(conversationId), question);
+        if (answer == null || answer.isBlank()) {
             throw new BusinessException(BusinessError.CHAT_EMPTY_RESPONSE);
         }
 
@@ -108,16 +108,14 @@ public class ChapterChatServiceImpl implements ChapterChatService {
                         null,
                         conversationId,
                         question,
-                        result.answer().strip(),
-                        result.inputTokens(),
-                        result.outputTokens(),
+                        answer.strip(),
                         Instant.now()
                 )
         );
         return responseMapper.toChapterChatMessage(saved);
     }
 
-    private ChapterChatGateway.Completion callAi(
+    private String callAi(
             ChapterScope scope,
             String chapterText,
             List<ChapterChatGateway.Turn> history,

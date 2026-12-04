@@ -277,8 +277,6 @@ public class ResponseMapper {
                 message.id(),
                 message.message(),
                 message.answer(),
-                message.inputTokens(),
-                message.outputTokens(),
                 message.createdAt());
     }
 }

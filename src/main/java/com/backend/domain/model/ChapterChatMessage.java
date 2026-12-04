@@ -8,7 +8,5 @@ public record ChapterChatMessage(
         Long conversationId,
         String message,
         String answer,
-        Integer inputTokens,
-        Integer outputTokens,
         Instant createdAt) {
 }

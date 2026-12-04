@@ -39,12 +39,6 @@ public class JpaChapterChatMessageEntity {
     @Column(name = "answer", columnDefinition = "TEXT", nullable = false)
     private String answer;
 
-    @Column(name = "input_tokens")
-    private Integer inputTokens;
-
-    @Column(name = "output_tokens")
-    private Integer outputTokens;
-
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
