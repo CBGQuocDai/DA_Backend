@@ -155,7 +155,6 @@ public class ResponseMapper {
                 .name(voice.getName())
                 .description(voice.getDescription())
                 .exampleAudio(toFileResponse(voice.getExampleAudio()))
-                .exampleTranscript(voice.getExampleTranscript())
                 .build();
     }
 

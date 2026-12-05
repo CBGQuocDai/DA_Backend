@@ -17,7 +17,6 @@ public abstract class User {
     private String email;
     private String password;
     private String fullName;
-    private String avatarUrl;
 
     public String getRole() {
         return this.getClass().getSimpleName().toUpperCase();

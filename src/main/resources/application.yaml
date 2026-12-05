@@ -6,5 +6,10 @@ spring:
   web:
     resources:
       add-mappings: false
+  data:
+    redis:
+      # Redis chỉ dùng qua RedisTemplate (cache/blacklist JWT), không có Redis repository
+      repositories:
+        enabled: false
   jackson:
     default-property-inclusion: non_null

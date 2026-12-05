@@ -19,5 +19,6 @@ public class JpaAuthorEntity {
 
     private String avatar;
 
+    @Column(columnDefinition = "TEXT")
     private String bio;
 }

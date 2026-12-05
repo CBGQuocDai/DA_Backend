@@ -154,7 +154,6 @@ public class ChapterServiceImpl implements ChapterService {
                 .chapterId(chapter.getId())
                 .jobId(jobId)
                 .exampleVoiceUrl(book.getVoice() != null ? book.getVoice().getExampleAudio() : "")
-                .exampleVoiceText(book.getVoice() != null ? book.getVoice().getExampleTranscript() : null)
                 .text(text)
                 .speed(readingSpeed)
                 .build();

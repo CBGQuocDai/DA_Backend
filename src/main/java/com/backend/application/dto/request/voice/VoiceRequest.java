@@ -18,11 +18,7 @@ public class VoiceRequest {
     @Size(max = 255, message = "Mô tả giọng không được dài quá 255 kí tự")
     private String description;
 
-    /** Temporary path returned by the upload sign URL endpoint (type AUDIO). */
+    /** Temporary path returned by the upload sign URL endpoint (type VOICE_SAMPLE), or the current path to keep it. */
     @NotBlank(message = "File giọng mẫu không được để trống")
     private String exampleAudio;
-
-    /** Lời thoại của file giọng mẫu, tùy chọn; phải khớp đúng nội dung được đọc trong file. */
-    @Size(max = 1000, message = "Lời thoại giọng mẫu không được dài quá 1000 kí tự")
-    private String exampleTranscript;
 }

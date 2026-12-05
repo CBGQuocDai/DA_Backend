@@ -70,9 +70,9 @@ class TtsService:
                 self._storage.download(job.example_voice_url, ref_audio)
 
             out = os.path.join(tmp, "out.wav")
-            # Chỉ dùng lời thoại khi có giọng mẫu; không có thì thư viện tự nhận dạng (ASR) và tự cắt mẫu >20s
-            ref_text = job.example_voice_text if ref_audio else None
-            audio = self._synthesizer.synthesize(normalize_text(job.text), job.speed, ref_audio, out, ref_text)
+            # Không truyền lời thoại: thư viện tự nhận dạng giọng mẫu (ASR) và tự cắt mẫu >20s.
+            # Lời thoại nhập tay mà lệch audio sẽ làm sai tốc độ đọc, nên hệ thống không nhận nữa.
+            audio = self._synthesizer.synthesize(normalize_text(job.text), job.speed, ref_audio, out)
             # Không ngắt được model giữa chừng, nhưng tránh upload file mà backend sẽ bỏ đi
             if job.job_id in self._cancelled:
                 raise _JobCancelled()
