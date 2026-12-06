@@ -4,8 +4,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     HF_HOME=/models
 
+# gcc + python3-dev: Triton (Liger kernel do transformers tải từ HF kernels hub) tự biên dịch module C lúc chạy
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        python3 python3-venv ffmpeg libsndfile1 \
+        python3 python3-venv python3-dev gcc libc6-dev ffmpeg libsndfile1 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN python3 -m venv /opt/venv
