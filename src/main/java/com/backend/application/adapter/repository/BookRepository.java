@@ -32,6 +32,10 @@ public interface BookRepository {
 
     /** Cập nhật dữ liệu của sách hiện có. */
     void update(Book book);
+
+    /** Chỉ đổi trạng thái sách, không ghi đè các trường khác có thể vừa được sửa ở nơi khác. */
+    void updateStatus(Long id, BookStatus status);
+
     /** Xóa sách theo ID. */
     void deleteById(Long id);
 

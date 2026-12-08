@@ -148,6 +148,12 @@ public class BookRepositoryAdapter implements BookRepository {
     }
 
     @Override
+    @Transactional
+    public void updateStatus(Long id, BookStatus status) {
+        jpaBookRepository.updateStatus(id, status);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<Book> findById(Long id) {
         if (id == null) {

@@ -1,5 +1,6 @@
 package com.backend.application.service.impl;
 
+import com.backend.application.adapter.content.ChapterAttachment;
 import com.backend.application.adapter.content.ChapterContentService;
 import com.backend.application.adapter.ocr.OcrBlock;
 import com.backend.application.adapter.ocr.OcrService;
@@ -63,6 +64,7 @@ public class BookServiceImpl implements BookService {
     private final BookRepository bookRepository;
     private final CustomerRepository customerRepository;
     private final ChapterRepository chapterRepository;
+    private final ChapterContentService chapterContentService;
     private final StorageService storageService;
     private final OcrService ocrService;
     private final OcrChapterMapper ocrChapterMapper;
@@ -201,14 +203,14 @@ public class BookServiceImpl implements BookService {
             transactionTemplate.executeWithoutResult(status -> {
                 chapterRepository.saveAll(chapters);
                 book.setStatus(BookStatus.UNPUBLISHED);
-                bookRepository.update(book);
+                bookRepository.updateStatus(book.getId(), book.getStatus());
             });
             log.info("Saved {} chapters for book {}", chapters.size(), book.getId());
         } catch (Exception e) {
             log.error("Error processing document for book: {}", book.getId(), e);
             imagePaths.values().forEach(this::deleteOcrImage);
             book.setStatus(BookStatus.FAILED);
-            bookRepository.update(book);
+            bookRepository.updateStatus(book.getId(), book.getStatus());
         }
         adminEventPublisher.bookStatusChanged(book.getId(), book.getStatus());
     }
@@ -247,19 +249,59 @@ public class BookServiceImpl implements BookService {
         String oldCover = book.getCoverImage();
         String oldContent = book.getContentFile();
 
+        boolean contentChanged = isNewFile(req.getContentFile(), oldContent);
+        // OCR đang chạy sẽ lưu chương của file cũ đè lên lần OCR mới
+        if (contentChanged && book.getStatus() == BookStatus.PROCESSING) {
+            throw new BusinessException(BusinessError.BOOK_CONTENT_PROCESSING);
+        }
+
         verifyIfNew(req.getContentFile(), oldContent, UploadType.PDF);
         verifyIfNew(req.getCoverImage(), oldCover, UploadType.IMAGE);
         applyRequest(book, req);
-        // TODO: khi contentFile đổi, chạy lại OCR (chưa chốt phương án xử lý chapter cũ):
-        //  - xóa các chapter cũ của sách (chapterRepository.deleteByBookId) hoặc giữ lại
-        //  - set book.setStatus(BookStatus.PROCESSING) rồi chạy processContent(book) trên ocrTaskExecutor sau khi commit
+
+        // PDF mới: bỏ toàn bộ chương cũ (kèm audio, tiến độ nghe, hội thoại AI) rồi OCR lại từ đầu.
+        // Sách quay về PROCESSING nên bị gỡ khỏi cửa hàng cho đến khi có chương và audio mới.
+        List<String> replacedChapterFiles = List.of();
+        if (contentChanged) {
+            replacedChapterFiles = storedFilesOf(book.getChapters());
+            chapterRepository.deleteByBookId(bookId);
+            book.setChapters(List.of());
+            book.setStatus(BookStatus.PROCESSING);
+        }
 
         bookRepository.update(book);
         moveIfNew(req.getContentFile(), oldContent, UploadType.PDF);
         moveIfNew(req.getCoverImage(), oldCover, UploadType.IMAGE);
         deleteReplacedFile(oldCover, book.getCoverImage(), bookId);
         deleteReplacedFile(oldContent, book.getContentFile(), bookId);
+
+        if (contentChanged) {
+            List<String> filesToDelete = replacedChapterFiles;
+            afterCommit(() -> ocrTaskExecutor.execute(() -> {
+                filesToDelete.forEach(path -> deleteReplacedFile(path, null, bookId));
+                processContent(book);
+            }));
+        }
         return getBookById(bookId);
+    }
+
+    /** Audio và ảnh trên storage của các chương; chương có nội dung không đọc được thì chỉ lấy audio. */
+    private List<String> storedFilesOf(List<Chapter> chapters) {
+        List<String> paths = new ArrayList<>();
+        for (Chapter chapter : chapters == null ? List.<Chapter>of() : chapters) {
+            if (StringUtils.isNotBlank(chapter.getAudioUrl())) {
+                paths.add(chapter.getAudioUrl());
+            }
+            try {
+                chapterContentService.attachments(chapter.getContent()).stream()
+                        .filter(ChapterAttachment.Image.class::isInstance)
+                        .map(attachment -> ((ChapterAttachment.Image) attachment).path())
+                        .forEach(paths::add);
+            } catch (Exception ex) {
+                log.warn("Không đọc được ảnh của chương {} để xóa: {}", chapter.getId(), ex.getMessage());
+            }
+        }
+        return paths;
     }
 
     @Override

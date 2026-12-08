@@ -82,4 +82,10 @@ public class ChapterRepositoryAdapter implements ChapterRepository {
     public void deleteById(Long id) {
         jpaChapterRepository.deleteById(id);
     }
+
+    @Override
+    @Transactional
+    public void deleteByBookId(Long bookId) {
+        jpaChapterRepository.deleteByBookId(bookId);
+    }
 }

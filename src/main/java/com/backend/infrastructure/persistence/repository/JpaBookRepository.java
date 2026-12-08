@@ -210,6 +210,10 @@ public interface JpaBookRepository extends JpaRepository<JpaBookEntity, Long> {
         @Param("to") Instant to, Pageable pageable);
 
     @Modifying
+    @Query("UPDATE JpaBookEntity b SET b.status = :status WHERE b.id = :id")
+    void updateStatus(@Param("id") Long id, @Param("status") BookStatus status);
+
+    @Modifying
     @Query("UPDATE JpaBookEntity b SET " +
             "b.title = :title, " +
             "b.price = :price, " +
