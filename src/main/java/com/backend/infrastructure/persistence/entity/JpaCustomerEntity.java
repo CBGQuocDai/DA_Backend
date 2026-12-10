@@ -1,5 +1,6 @@
 package com.backend.infrastructure.persistence.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 import jakarta.persistence.PrimaryKeyJoinColumn;
@@ -14,4 +15,7 @@ import lombok.Setter;
 @Getter
 @Setter
 public class JpaCustomerEntity extends JpaUserEntity {
+
+    @Column(name = "avatar_url")
+    private String avatarUrl;
 }

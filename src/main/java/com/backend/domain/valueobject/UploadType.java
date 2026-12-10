@@ -14,10 +14,11 @@ public enum UploadType {
                     "png", List.of("image/png", "image/jpeg", "image/webp"),
                     "webp", List.of("image/webp", "image/jpeg", "image/png")),
             BusinessError.IMAGE_FORMAT_INCORRECT, BusinessError.IMAGE_TOO_LARGE),
-    AUDIO("audio/", 10L * 1024L * 1024L,
-            Map.of("mp3", List.of("audio/mpeg", "audio/mp3"),
-                    "wav", List.of("audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave")),
+    AUDIO("audio/", 10L * 1024L * 1024L, AudioFormats.CONTENT_TYPES,
             BusinessError.AUDIO_FORMAT_INCORRECT, BusinessError.AUDIO_TOO_LARGE),
+    // Reference clip for voice cloning: OmniVoice works best with a few seconds of speech
+    VOICE_SAMPLE("voices/", 5L * 1024L * 1024L, AudioFormats.CONTENT_TYPES,
+            BusinessError.AUDIO_FORMAT_INCORRECT, BusinessError.VOICE_SAMPLE_TOO_LARGE),
     PDF("pdfs/", 100L * 1024L * 1024L,
             Map.of("pdf", List.of("application/pdf")),
             BusinessError.PDF_FORMAT_INCORRECT, BusinessError.PDF_TOO_LARGE);
@@ -47,5 +48,12 @@ public enum UploadType {
 
     public String permanentPath(String tempPath) {
         return tempPath.substring(TEMP_PREFIX.length());
+    }
+
+    // A holder class, since enum constants cannot read the enum's own static fields
+    private static final class AudioFormats {
+        static final Map<String, List<String>> CONTENT_TYPES = Map.of(
+                "mp3", List.of("audio/mpeg", "audio/mp3"),
+                "wav", List.of("audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"));
     }
 }

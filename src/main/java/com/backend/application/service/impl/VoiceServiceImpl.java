@@ -14,7 +14,6 @@ import com.backend.domain.exception.BusinessException;
 import com.backend.domain.model.Voice;
 import com.backend.domain.valueobject.BusinessError;
 import com.backend.domain.valueobject.UploadType;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,13 +38,13 @@ public class VoiceServiceImpl implements VoiceService {
 
     /** MP3 samples end up as WAV (the TTS worker needs WAV), under a path of their own. */
     private String targetPath(String tempPath) {
-        return isMp3(tempPath) ? UploadType.AUDIO.newPath(WAV_TYPE) : UploadType.AUDIO.permanentPath(tempPath);
+        return isMp3(tempPath) ? UploadType.VOICE_SAMPLE.newPath(WAV_TYPE) : UploadType.VOICE_SAMPLE.permanentPath(tempPath);
     }
 
     /** Runs after saving: a failed conversion or move rolls the save back. */
     private void publishExampleAudio(String tempPath, String targetPath) {
         if (!isMp3(tempPath)) {
-            fileManagementService.moveToPermanent(tempPath, UploadType.AUDIO);
+            fileManagementService.moveToPermanent(tempPath, UploadType.VOICE_SAMPLE);
             return;
         }
         storageService.store(audioConverter.mp3ToWav(storageService.load(tempPath)), targetPath, WAV_CONTENT_TYPE);
@@ -75,7 +74,7 @@ public class VoiceServiceImpl implements VoiceService {
     @Transactional
     public VoiceResponse createVoice(VoiceRequest req) {
         String tempPath = req.getExampleAudio();
-        fileManagementService.verifyUpload(tempPath, UploadType.AUDIO);
+        fileManagementService.verifyUpload(tempPath, UploadType.VOICE_SAMPLE);
 
         Voice v = new Voice();
         applyRequest(v, req, targetPath(tempPath));
@@ -94,7 +93,7 @@ public class VoiceServiceImpl implements VoiceService {
         boolean newSample = !requested.equals(oldExampleAudio);
 
         if (newSample) {
-            fileManagementService.verifyUpload(requested, UploadType.AUDIO);
+            fileManagementService.verifyUpload(requested, UploadType.VOICE_SAMPLE);
         }
         applyRequest(existing, req, newSample ? targetPath(requested) : oldExampleAudio);
         Voice updated = voiceRepository.update(existing);
@@ -111,8 +110,6 @@ public class VoiceServiceImpl implements VoiceService {
         voice.setName(req.getName());
         voice.setDescription(req.getDescription());
         voice.setExampleAudio(exampleAudio);
-        String transcript = req.getExampleTranscript();
-        voice.setExampleTranscript(StringUtils.isBlank(transcript) ? "" : transcript.trim());
     }
 
     @Override

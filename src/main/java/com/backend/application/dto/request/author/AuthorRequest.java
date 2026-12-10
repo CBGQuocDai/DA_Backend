@@ -15,8 +15,8 @@ public class AuthorRequest {
     @Size(max = 255, message = "Tên tác giả không được dài quá 255 kí tự")
     private String fullName;
 
+    /** Stored as TEXT, so no length limit. */
     @NotBlank(message = "Tiểu sử không được để trống")
-    @Size(max = 255, message = "Tiểu sử không được dài quá 255 kí tự")
     private String bio;
 
     /**

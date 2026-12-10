@@ -10,7 +10,6 @@ class TtsJob:
     example_voice_url: str
     speed: float
     job_id: str | None = None  # backend cũ không gửi
-    example_voice_text: str | None = None  # lời thoại giọng mẫu, tùy chọn
 
     @classmethod
     def parse(cls, body: bytes) -> "TtsJob":
@@ -21,7 +20,6 @@ class TtsJob:
             example_voice_url=data.get("exampleVoiceUrl") or "",
             speed=data.get("speed") or 1.0,
             job_id=data.get("jobId"),
-            example_voice_text=(data.get("exampleVoiceText") or "").strip() or None,
         )
 
 

@@ -51,6 +51,7 @@ public enum BusinessError {
     // Upload errors, one format/size pair per UploadType
     AUDIO_TOO_LARGE(4101, "File audio không được lớn hơn 10MB", HttpStatus.BAD_REQUEST),
     AUDIO_FORMAT_INCORRECT(4102, "Hệ thống chỉ hỗ trợ định dạng mp3 và wav", HttpStatus.BAD_REQUEST),
+    VOICE_SAMPLE_TOO_LARGE(4104, "File giọng mẫu không được lớn hơn 5MB", HttpStatus.BAD_REQUEST),
     PDF_FORMAT_INCORRECT(4306, "File tải lên phải là định dạng PDF", HttpStatus.BAD_REQUEST),
     IMAGE_FORMAT_INCORRECT(4312, "Ảnh phải là định dạng JPG, PNG hoặc WebP", HttpStatus.BAD_REQUEST),
     IMAGE_TOO_LARGE(4313, "Ảnh không được lớn hơn 5MB", HttpStatus.BAD_REQUEST),
