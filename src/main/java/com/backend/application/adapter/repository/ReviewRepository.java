@@ -5,6 +5,7 @@ import com.backend.application.dto.response.review.ReviewSummaryResponse;
 import com.backend.domain.model.Review;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface ReviewRepository {
@@ -22,6 +23,9 @@ public interface ReviewRepository {
     Optional<Review> findByBookIdAndCustomerId(Long bookId, Long customerId);
     /** Kiểm tra khách hàng đã đánh giá sách hay chưa. */
     boolean existsByBookIdAndCustomerId(Long bookId, Long customerId);
+
+    /** Lấy số sao khách hàng đã đánh giá cho từng sách: bookId -> số sao. */
+    Map<Long, Double> findRatingsByCustomerId(Long customerId);
 
     /** Tổng hợp điểm trung bình, số lượng và phân bố số sao của tất cả sách. */
     ReviewSummaryResponse getOverallSummary();

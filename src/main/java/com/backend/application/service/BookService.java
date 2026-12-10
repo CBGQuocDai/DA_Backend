@@ -39,7 +39,7 @@ public interface BookService {
     /** Lấy danh sách sách gợi ý mới nhất */
     List<BookResponse> getRecommendations(int limit);
 
-    /** Lấy gợi ý sách cá nhân hóa theo thể loại cho khách hàng (kèm bù sách mới). */
+    /** Lấy gợi ý sách cá nhân hóa theo content-based (thể loại, tác giả) cho khách hàng, kèm bù sách mới. */
     List<BookResponse> getCustomerRecommendations(Long customerId, int limit);
 
     /** Lấy danh sách sách tương tự (cùng thể loại hoặc cùng tác giả) với sách đang xem. */

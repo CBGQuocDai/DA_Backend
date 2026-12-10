@@ -7,6 +7,7 @@ import com.backend.domain.model.BookAuthor;
 import com.backend.domain.model.BookCategory;
 import com.backend.domain.model.BookStat;
 import com.backend.domain.valueobject.BestsellerPeriod;
+import com.backend.domain.valueobject.BookFeature;
 import com.backend.domain.valueobject.BookStatus;
 import com.backend.infrastructure.persistence.entity.*;
 import com.backend.infrastructure.persistence.mapper.BookAuthorMapper;
@@ -24,7 +25,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -250,12 +255,27 @@ public class BookRepositoryAdapter implements BookRepository {
                 PageRequest.of(0, limit)));
     }
 
-    // Lấy sách gợi ý theo thể loại khách quan tâm
+    // Lấy ID thể loại và ID tác giả của nhiều sách trong 2 truy vấn, phục vụ gợi ý content-based
     @Override
     @Transactional(readOnly = true)
-    public List<BookStat> findCategoryRecommendations(Long customerId, int limit) {
-        return bookStatMapper.toBookStats(jpaBookRepository.findCategoryRecommendations(
-                customerId, PageRequest.of(0, limit)));
+    public Map<Long, BookFeature> findFeaturesByIds(Collection<Long> bookIds) {
+        if (bookIds == null || bookIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Set<Long>> categoryIds = new HashMap<>();
+        jpaBookCategoryRepository.findByBookIdIn(bookIds).forEach(link ->
+                categoryIds.computeIfAbsent(link.getBookId(), id -> new HashSet<>()).add(link.getCategoryId()));
+
+        Map<Long, Set<Long>> authorIds = new HashMap<>();
+        jpaBookAuthorRepository.findByBookIdIn(bookIds).forEach(link ->
+                authorIds.computeIfAbsent(link.getBookId(), id -> new HashSet<>()).add(link.getAuthorId()));
+
+        Map<Long, BookFeature> features = new HashMap<>();
+        for (Long bookId : bookIds) {
+            features.put(bookId, new BookFeature(bookId,
+                    categoryIds.getOrDefault(bookId, Set.of()), authorIds.getOrDefault(bookId, Set.of())));
+        }
+        return features;
     }
 
     // Lấy sách mới nhất (loại trừ sách đã chọn)

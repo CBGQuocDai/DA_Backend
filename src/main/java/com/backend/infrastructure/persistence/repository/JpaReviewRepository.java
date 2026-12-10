@@ -52,4 +52,6 @@ public interface JpaReviewRepository extends JpaRepository<JpaReviewEntity, Long
     boolean existsByBookIdAndCustomerId(Long bookId, Long customerId);
 
     void deleteByBookId(Long bookId);
+
+    List<JpaReviewEntity> findByCustomerId(Long customerId);
 }

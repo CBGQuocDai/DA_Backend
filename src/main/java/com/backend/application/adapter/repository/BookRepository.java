@@ -4,9 +4,12 @@ import com.backend.application.dto.response.PageResponse;
 import com.backend.domain.model.Book;
 import com.backend.domain.model.BookStat;
 import com.backend.domain.valueobject.BestsellerPeriod;
+import com.backend.domain.valueobject.BookFeature;
 import com.backend.domain.valueobject.BookStatus;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -44,8 +47,8 @@ public interface BookRepository {
     /** Gợi ý sách mới nhất  */
     List<BookStat> findNewestRecommendations(int limit);
 
-    /** Gợi ý sách theo thể loại khách quan tâm (loại trừ sách đã mua và đã thích). */
-    List<BookStat> findCategoryRecommendations(Long customerId, int limit);
+    /** Lấy đặc trưng nội dung (ID thể loại, ID tác giả) của các sách, phục vụ gợi ý content-based. */
+    Map<Long, BookFeature> findFeaturesByIds(Collection<Long> bookIds);
 
     /** tìm sách mới nhất loại trừ sách đã mua, đã thích và sách đã chọn trước đó. */
     List<BookStat> findNewestRecommendationsForCustomer(Long customerId, Set<Long> selectedBookIds, int limit);

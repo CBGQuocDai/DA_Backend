@@ -57,23 +57,6 @@ public interface JpaBookRepository extends JpaRepository<JpaBookEntity, Long> {
     @Query(RECOMMENDATION_BOOKS + NEWEST_FIRST)
     List<BookListProjection> findNewestRecommendations(Pageable pageable);
 
-    // Lấy sách gợi ý theo thể loại khách quan tâm (đã mua hoặc đã thích)
-    @Query(RECOMMENDATION_BOOKS + EXCLUDE_CUSTOMER_BOOKS + """
-          AND EXISTS (
-              SELECT 1 FROM JpaBookCategoryEntity candidate
-              JOIN JpaBookCategoryEntity preferred ON preferred.categoryId = candidate.categoryId
-              WHERE candidate.bookId = b.id AND (
-                  preferred.bookId IN (
-                      SELECT owned.bookId FROM JpaCustomerBookEntity owned WHERE owned.customerId = :customerId
-                  ) OR preferred.bookId IN (
-                      SELECT favorite.bookId FROM JpaBookFavoriteEntity favorite WHERE favorite.customerId = :customerId
-                  )
-              )
-          )
-        """ + NEWEST_FIRST)
-    List<BookListProjection> findCategoryRecommendations(@Param("customerId") Long customerId,
-        Pageable pageable);
-
     // Lấy sách mới nhất cho khách (loại trừ sách đã mua và đã thích)
     @Query(RECOMMENDATION_BOOKS + EXCLUDE_CUSTOMER_BOOKS + NEWEST_FIRST)
     List<BookListProjection> findNewestRecommendationsForCustomer(

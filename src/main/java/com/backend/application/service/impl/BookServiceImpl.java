@@ -4,9 +4,12 @@ import com.backend.application.adapter.content.ChapterContentService;
 import com.backend.application.adapter.ocr.OcrBlock;
 import com.backend.application.adapter.ocr.OcrService;
 import com.backend.application.adapter.realtime.AdminEventPublisher;
+import com.backend.application.adapter.repository.BookFavoriteRepository;
 import com.backend.application.adapter.repository.BookRepository;
+import com.backend.application.adapter.repository.CustomerBookRepository;
 import com.backend.application.adapter.repository.CustomerRepository;
 import com.backend.application.adapter.repository.ChapterRepository;
+import com.backend.application.adapter.repository.ReviewRepository;
 import com.backend.application.adapter.storage.StorageService;
 import com.backend.application.dto.request.book.BookRequest;
 import com.backend.application.dto.response.PageResponse;
@@ -25,7 +28,9 @@ import com.backend.domain.model.BookCategory;
 import com.backend.domain.model.BookStat;
 import com.backend.domain.model.Category;
 import com.backend.domain.model.Chapter;
+import com.backend.domain.model.CustomerBook;
 import com.backend.domain.model.Voice;
+import com.backend.domain.service.ContentBasedScorer;
 import com.backend.domain.valueobject.BestsellerPeriod;
 import com.backend.domain.valueobject.BookStatus;
 import com.backend.domain.valueobject.BusinessError;
@@ -40,10 +45,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.UUID;
 
@@ -58,6 +65,8 @@ public class BookServiceImpl implements BookService {
     private static final Map<String, String> OCR_IMAGE_EXTENSIONS = Map.of(
             "image/png", "png", "image/jpeg", "jpg", "image/webp", "webp", "image/gif", "gif");
     private static final int MAX_RECOMMENDATION_LIMIT = 30;
+    /** Số sách ứng viên tối đa (mới nhất trước) được chấm điểm khi gợi ý content-based. */
+    private static final int RECOMMENDATION_CANDIDATE_POOL = 300;
     private static final int MAX_BESTSELLER_PAGE_SIZE = 100;
 
     private final BookRepository bookRepository;
@@ -71,6 +80,10 @@ public class BookServiceImpl implements BookService {
     private final TaskExecutor ocrTaskExecutor;
     private final FileManagementService fileManagementService;
     private final ResponseMapper responseMapper;
+    private final CustomerBookRepository customerBookRepository;
+    private final BookFavoriteRepository bookFavoriteRepository;
+    private final ReviewRepository reviewRepository;
+    private final ContentBasedScorer contentBasedScorer = new ContentBasedScorer();
 
     // Gợi ý sách mới nhất đã xuất bản cho khách
     @Override
@@ -81,7 +94,7 @@ public class BookServiceImpl implements BookService {
                 .map(responseMapper::toBookCardResponse).toList();
     }
 
-    // Gợi ý sách theo thể loại khách quan tâm; tự động bù sách mới nếu chưa đủ số lượng
+    // Gợi ý sách cá nhân hóa theo content-based; tự động bù sách mới nếu chưa đủ số lượng
     @Override
     @Transactional(readOnly = true)
     public List<BookResponse> getCustomerRecommendations(Long customerId, int limit) {
@@ -89,12 +102,32 @@ public class BookServiceImpl implements BookService {
         if (customerId == null) throw new BusinessException(BusinessError.UNAUTHORIZED);
         if (customerRepository.findById(customerId).isEmpty()) throw new BusinessException(BusinessError.USER_NOT_FOUND);
 
-        var books = new ArrayList<>(bookRepository.findCategoryRecommendations(customerId, limit));
+        var books = new ArrayList<>(findContentBasedRecommendations(customerId, limit));
         if (books.size() < limit) {
             var selectedIds = books.stream().map(BookStat::getId).collect(Collectors.toSet());
             books.addAll(bookRepository.findNewestRecommendationsForCustomer(customerId, selectedIds, limit - books.size()));
         }
         return books.stream().map(responseMapper::toBookCardResponse).toList();
+    }
+
+    /** Content-based: chấm điểm sách ứng viên theo thể loại, tác giả của sách khách đã mua, đã thích, đã đánh giá. */
+    private List<BookStat> findContentBasedRecommendations(Long customerId, int limit) {
+        Set<Long> ownedIds = customerBookRepository.findByCustomerId(customerId).stream()
+                .map(CustomerBook::getBookId).collect(Collectors.toSet());
+        Set<Long> favoriteIds = new HashSet<>(bookFavoriteRepository.findBookIdsByCustomerId(customerId));
+        Map<Long, Double> ratings = reviewRepository.findRatingsByCustomerId(customerId);
+        if (ownedIds.isEmpty() && favoriteIds.isEmpty() && ratings.isEmpty()) return List.of();
+
+        // Ứng viên: sách đã xuất bản mà khách chưa mua và chưa thích, mới nhất trước
+        List<BookStat> candidates = bookRepository.findNewestRecommendationsForCustomer(
+                customerId, Set.of(), RECOMMENDATION_CANDIDATE_POOL);
+        Set<Long> bookIds = new HashSet<>(ownedIds);
+        bookIds.addAll(favoriteIds);
+        bookIds.addAll(ratings.keySet());
+        candidates.forEach(book -> bookIds.add(book.getId()));
+
+        return contentBasedScorer.recommend(ownedIds, favoriteIds, ratings, candidates,
+                bookRepository.findFeaturesByIds(bookIds), limit);
     }
 
     // Gợi ý sách tương tự (cùng thể loại hoặc cùng tác giả) với sách đang xem

@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Repository
 @RequiredArgsConstructor
@@ -89,6 +90,13 @@ public class ReviewRepositoryAdapter implements ReviewRepository {
     @Override
     public boolean existsByBookIdAndCustomerId(Long bookId, Long customerId) {
         return jpaReviewRepository.existsByBookIdAndCustomerId(bookId, customerId);
+    }
+
+    @Override
+    public Map<Long, Double> findRatingsByCustomerId(Long customerId) {
+        return jpaReviewRepository.findByCustomerId(customerId).stream()
+                .collect(Collectors.toMap(JpaReviewEntity::getBookId, JpaReviewEntity::getRate,
+                        (first, second) -> first));
     }
 
     private Sort reviewSort(String sort) {
