@@ -1,6 +1,6 @@
 package com.backend.presentation.controller;
 
-import com.backend.application.adapter.realtime.AdminEventStream;
+import com.backend.presentation.sse.SseAdminEventPublisher;
 import com.backend.application.dto.request.user.LoginRequest;
 import com.backend.application.dto.response.statistics.PurchaseTrendResponse;
 import com.backend.application.dto.response.statistics.StatisticsResponse;
@@ -29,7 +29,7 @@ public class AdminController {
 
     private final AdminService adminService;
     private final StatisticsService statisticsService;
-    private final AdminEventStream adminEventStream;
+    private final SseAdminEventPublisher adminEventStream;
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponse>> login(@Validated @RequestBody LoginRequest loginRequest) {

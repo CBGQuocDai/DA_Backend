@@ -21,7 +21,4 @@ public interface AuthorRepository {
 
     /** Xóa tác giả theo ID. */
     void deleteById(Long id);
-
-    /** Kiểm tra tác giả có đang được sách nào sử dụng hay không. */
-    boolean isUsedByAnyBook(Long id);
 }

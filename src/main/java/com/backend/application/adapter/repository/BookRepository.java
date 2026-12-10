@@ -39,6 +39,15 @@ public interface BookRepository {
     /** Xóa sách theo ID. */
     void deleteById(Long id);
 
+    /** Có cuốn sách nào đang dùng giọng đọc này không. */
+    boolean existsByVoiceId(Long voiceId);
+
+    /** Có cuốn sách nào đang gán tác giả này không. */
+    boolean existsByAuthorId(Long authorId);
+
+    /** Có cuốn sách nào đang gán thể loại này không. */
+    boolean existsByCategoryId(Long categoryId);
+
     /** Lấy danh sách sách theo các ID được chỉ định. */
     List<Book> findAllById(List<Long> bookIds);
 

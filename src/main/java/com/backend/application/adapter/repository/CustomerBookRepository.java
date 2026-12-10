@@ -22,4 +22,7 @@ public interface CustomerBookRepository {
 
     /** Đếm khách hàng đang sở hữu ít nhất một sách. */
     long countBuyers();
+
+    /** Đã có khách hàng nào sở hữu sách này chưa. */
+    boolean existsByBookId(Long bookId);
 }

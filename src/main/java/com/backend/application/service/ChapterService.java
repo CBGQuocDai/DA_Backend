@@ -18,7 +18,7 @@ public interface ChapterService {
 
     ChapterResponse createChapter(Long bookId, ChapterCreateRequest req);
     void update(Long bookId, Long chapterId, ChapterUpdateRequest req);
-    void deleteChapter(Long chapterId);
+    void deleteChapter(Long bookId, Long chapterId);
 
     /**
      * Gộp các chương liền nhau vào chương có thứ tự nhỏ nhất: giữ tiêu đề của nó, nối nội dung các chương sau

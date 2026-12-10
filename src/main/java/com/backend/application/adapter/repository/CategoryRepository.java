@@ -27,9 +27,6 @@ public interface CategoryRepository {
     /** Xóa thể loại theo ID. */
     void deleteById(Long id);
 
-    /** Kiểm tra thể loại có đang được sách nào sử dụng hay không. */
-    boolean isUsedByAnyBook(Long id);
-
     /** Kiểm tra tên không phân biệt hoa thường; excludeId bỏ qua thể loại đang sửa, null khi tạo. */
     boolean existsByName(String name, Long excludeId);
 

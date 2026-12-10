@@ -104,4 +104,9 @@ public class ReviewRepositoryAdapter implements ReviewRepository {
                 .rate(row.getRating()).content(row.getComment()).createAt(row.getCreatedAt())
                 .verifiedPurchase(row.getVerifiedPurchase()).build();
     }
+
+    @Override
+    public void deleteByBookId(Long bookId) {
+        jpaReviewRepository.deleteByBookId(bookId);
+    }
 }

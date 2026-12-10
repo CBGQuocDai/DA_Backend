@@ -58,4 +58,9 @@ public class PaymentRepositoryAdapter implements PaymentRepository {
                         row.getAmount() == null ? BigDecimal.ZERO : row.getAmount()))
                 .toList();
     }
+
+    @Override
+    public boolean existsByBookId(Long bookId) {
+        return jpaPaymentRepository.existsByBookId(bookId);
+    }
 }

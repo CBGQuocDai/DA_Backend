@@ -13,7 +13,6 @@ import com.backend.infrastructure.persistence.mapper.BookAuthorMapper;
 import com.backend.infrastructure.persistence.mapper.BookCategoryMapper;
 import com.backend.infrastructure.persistence.mapper.BookMapper;
 import com.backend.infrastructure.persistence.mapper.BookStatMapper;
-import com.backend.infrastructure.persistence.mapper.ChapterMapper;
 import com.backend.infrastructure.persistence.projection.BookListProjection;
 import com.backend.infrastructure.persistence.projection.BookSalesProjection;
 import com.backend.infrastructure.persistence.repository.*;
@@ -35,15 +34,9 @@ public class BookRepositoryAdapter implements BookRepository {
     private final JpaBookRepository jpaBookRepository;
     private final JpaBookAuthorRepository jpaBookAuthorRepository;
     private final JpaBookCategoryRepository jpaBookCategoryRepository;
-    private final JpaBookFavoriteRepository jpaBookFavoriteRepository;
-    private final JpaChapterRepository jpaChapterRepository;
-    private final JpaReviewRepository jpaReviewRepository;
-    private final JpaCustomerBookRepository jpaCustomerBookRepository;
-    private final JpaListenProgressRepository jpaListenProgressRepository;
     private final BookMapper bookMapper;
     private final BookAuthorMapper bookAuthorMapper;
     private final BookCategoryMapper bookCategoryMapper;
-    private final ChapterMapper chapterMapper;
     private final BookStatMapper bookStatMapper;
 
     // Lấy trạng thái xuất bản của sách theo ID
@@ -167,9 +160,6 @@ public class BookRepositoryAdapter implements BookRepository {
             book.setCategories(jpaBookCategoryRepository.findWithCategoryByBookId(id).stream()
                     .map(bookCategoryMapper::toDomain)
                     .toList());
-            book.setChapters(jpaChapterRepository.findByBookId(id).stream()
-                    .map(chapterMapper::toDomain)
-                    .toList());
             return book;
         });
     }
@@ -210,12 +200,8 @@ public class BookRepositoryAdapter implements BookRepository {
         if (!jpaBookRepository.existsById(id)) {
             return;
         }
-        // Bảng phụ thuộc trước, book chính cuối cùng
-        jpaListenProgressRepository.deleteByBookId(id);
-        jpaChapterRepository.deleteByBookId(id);
-        jpaBookFavoriteRepository.deleteByBookId(id);
-        jpaReviewRepository.deleteByBookId(id);
-        jpaCustomerBookRepository.deleteByBookId(id);
+        // Chỉ xóa dữ liệu thuộc aggregate Book (liên kết tác giả, thể loại).
+        // Chương, đánh giá, yêu thích, tiến độ nghe do BookService xóa qua repository của từng loại.
         jpaBookAuthorRepository.deleteByBookId(id);
         jpaBookCategoryRepository.deleteByBookId(id);
         jpaBookRepository.deleteById(id);
@@ -282,5 +268,23 @@ public class BookRepositoryAdapter implements BookRepository {
     public List<BookStat> findSimilarRecommendations(Long bookId, int limit) {
         return bookStatMapper.toBookStats(jpaBookRepository.findSimilarRecommendations(
                 bookId, PageRequest.of(0, limit)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean existsByVoiceId(Long voiceId) {
+        return jpaBookRepository.existsByVoiceId(voiceId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean existsByAuthorId(Long authorId) {
+        return jpaBookAuthorRepository.existsByAuthorId(authorId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean existsByCategoryId(Long categoryId) {
+        return jpaBookCategoryRepository.existsByCategoryId(categoryId);
     }
 }

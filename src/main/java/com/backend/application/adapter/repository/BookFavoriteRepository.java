@@ -17,4 +17,7 @@ public interface BookFavoriteRepository {
 
     /** Lấy ID các sách được khách hàng yêu thích. */
     List<Long> findBookIdsByCustomerId(Long customerId);
+
+    /** Gỡ sách khỏi danh sách yêu thích của mọi khách hàng (dùng khi xóa sách). */
+    void deleteByBookId(Long bookId);
 }

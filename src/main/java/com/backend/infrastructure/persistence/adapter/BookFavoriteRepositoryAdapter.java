@@ -51,4 +51,9 @@ public class BookFavoriteRepositoryAdapter implements BookFavoriteRepository {
             .distinct()
             .toList();
     }
+
+    @Override
+    public void deleteByBookId(Long bookId) {
+        jpaBookFavoriteRepository.deleteByBookId(bookId);
+    }
 }

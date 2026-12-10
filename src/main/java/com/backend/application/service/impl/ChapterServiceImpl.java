@@ -1,5 +1,7 @@
 package com.backend.application.service.impl;
 
+import com.backend.application.adapter.transaction.TransactionRunner;
+
 import com.backend.application.adapter.cache.Cache;
 import com.backend.domain.valueobject.*;
 import com.backend.application.service.FileManagementService;
@@ -39,7 +41,6 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
-import static com.backend.application.service.impl.TransactionHooks.afterCommit;
 
 @Service
 @RequiredArgsConstructor
@@ -62,15 +63,12 @@ public class ChapterServiceImpl implements ChapterService {
     private final PdfService pdfService;
     private final StorageService storageService;
     private final Cache cache;
+    private final TransactionRunner transactionRunner;
 
     @Override
     @Transactional(readOnly = true)
     public List<ChapterResponse> getChaptersByBookId(Long bookId) {
-        return chapterRepository.findByBookId(bookId).stream().map(chapter -> {
-            ChapterResponse response = responseMapper.toChapterResponse(chapter);
-            response.setAudioUrl(responseMapper.signUrl(chapter.getAudioUrl()));
-            return response;
-        }).toList();
+        return chapterRepository.findByBookId(bookId).stream().map(responseMapper::toChapterResponse).toList();
     }
 
     @Override
@@ -95,8 +93,34 @@ public class ChapterServiceImpl implements ChapterService {
 
     @Override
     @Transactional
-    public void deleteChapter(Long chapterId) {
+    public void deleteChapter(Long bookId, Long chapterId) {
+        // Khóa sách để việc dồn thứ tự chương được xử lý lần lượt
+        bookRepository.findBookOverviewById(bookId)
+                .orElseThrow(() -> new BusinessException(BusinessError.BOOK_NOT_FOUND));
+        // Chương phải thuộc đúng sách trên đường dẫn, tránh xóa nhầm chương của sách khác
+        Chapter chapter = chapterRepository.findById(chapterId)
+                .filter(candidate -> Objects.equals(candidate.getBookId(), bookId))
+                .orElseThrow(() -> new BusinessException(BusinessError.CHAPTER_NOT_FOUND));
+        // Job TTS đang chạy sẽ upload audio cho chương không còn tồn tại: báo worker bỏ job
+        String runningJob = chapter.getStatus() == ChapterStatus.PROCESSING_AUDIO
+                ? cache.get(jobKey(chapterId)).orElse(null) : null;
+        List<String> files = ChapterFiles.storedFilesOf(List.of(chapter), chapterContentService);
+
         chapterRepository.deleteById(chapterId);
+        int maxOrder = chapterRepository.findMaxChapterOrder(bookId).orElse(chapter.getChapterOrder());
+        if (maxOrder > chapter.getChapterOrder()) {
+            chapterRepository.shiftOrders(bookId, chapter.getChapterOrder() + 1, maxOrder, -1);
+        }
+
+        // Storage và hàng đợi không rollback được nên chỉ đụng tới khi DB đã commit
+        transactionRunner.afterCommit(() -> {
+            cache.delete(jobKey(chapterId));
+            if (runningJob != null) {
+                messageQueue.cancel(runningJob);
+            }
+            files.forEach(path -> ChapterFiles.deleteQuietly(storageService, path));
+        });
+        log.info("Deleted chapter {} of book {}", chapterId, bookId);
     }
 
     @Override
@@ -233,7 +257,7 @@ public class ChapterServiceImpl implements ChapterService {
             chapterRepository.shiftOrders(bookId, last.getChapterOrder() + 1, maxOrder, -(merging.size() - 1));
         }
 
-        afterCommit(() -> {
+        transactionRunner.afterCommit(() -> {
             merging.forEach(chapter -> cache.delete(jobKey(chapter.getId())));
             cancelledJobs.forEach(messageQueue::cancel);
         });
@@ -341,7 +365,7 @@ public class ChapterServiceImpl implements ChapterService {
         }
         chapterRepository.update(chapter);
         // Sau khi commit: trang admin không đọc lại phải trạng thái cũ, và giao dịch rollback thì không có gì bị gửi đi
-        afterCommit(() -> {
+        transactionRunner.afterCommit(() -> {
             cache.delete(jobKey(chapter.getId()));
             adminEventPublisher.chapterStatusChanged(chapter.getBookId(), chapter.getId(),
                     chapter.getStatus(), chapter.getAudioUrl(), chapter.getDuration());

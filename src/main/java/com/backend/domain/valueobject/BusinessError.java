@@ -60,6 +60,8 @@ public enum BusinessError {
 //  Book error
     BOOK_ERROR_PUBLISH(4020, "Sách vẫn còn chương thiếu audio nên không thể đăng bán", HttpStatus.BAD_REQUEST),
     BOOK_CONTENT_PROCESSING(4019, "Sách đang được xử lý nội dung, vui lòng đợi xong rồi mới đổi file PDF", HttpStatus.CONFLICT),
+    BOOK_HAS_TRANSACTIONS(4028, "Sách đã có khách hàng mua hoặc đang thanh toán, chỉ có thể ẩn sách thay vì xóa", HttpStatus.CONFLICT),
+    BOOK_PROCESSING_CANNOT_DELETE(4029, "Sách đang được xử lý nội dung, vui lòng đợi xong rồi mới xóa", HttpStatus.CONFLICT),
 
     REVIEW_ALREADY_EXISTS(4021, "Bạn đã đánh giá cuốn sách này rồi", HttpStatus.CONFLICT),
     REVIEW_PURCHASE_REQUIRED(4022, "Bạn cần mua sách trước khi gửi đánh giá", HttpStatus.FORBIDDEN),

@@ -1,6 +1,13 @@
 package com.backend.application.service.impl;
 
-import com.backend.application.adapter.content.ChapterAttachment;
+import com.backend.application.adapter.async.BackgroundJobRunner;
+import com.backend.application.adapter.repository.BookFavoriteRepository;
+import com.backend.application.adapter.repository.CustomerBookRepository;
+import com.backend.application.adapter.repository.ListenProgressRepository;
+import com.backend.application.adapter.repository.PaymentRepository;
+import com.backend.application.adapter.repository.ReviewRepository;
+import com.backend.application.adapter.transaction.TransactionRunner;
+
 import com.backend.application.adapter.content.ChapterContentService;
 import com.backend.application.adapter.ocr.OcrBlock;
 import com.backend.application.adapter.ocr.OcrService;
@@ -34,10 +41,8 @@ import com.backend.domain.valueobject.UploadType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -48,7 +53,6 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.UUID;
 
-import static com.backend.application.service.impl.TransactionHooks.afterCommit;
 
 @Service
 @RequiredArgsConstructor
@@ -69,8 +73,13 @@ public class BookServiceImpl implements BookService {
     private final OcrService ocrService;
     private final OcrChapterMapper ocrChapterMapper;
     private final AdminEventPublisher adminEventPublisher;
-    private final TransactionTemplate transactionTemplate;
-    private final TaskExecutor ocrTaskExecutor;
+    private final TransactionRunner transactionRunner;
+    private final BackgroundJobRunner backgroundJobRunner;
+    private final CustomerBookRepository customerBookRepository;
+    private final PaymentRepository paymentRepository;
+    private final ReviewRepository reviewRepository;
+    private final BookFavoriteRepository bookFavoriteRepository;
+    private final ListenProgressRepository listenProgressRepository;
     private final FileManagementService fileManagementService;
     private final ResponseMapper responseMapper;
 
@@ -163,10 +172,8 @@ public class BookServiceImpl implements BookService {
     public BookResponse getBookById(Long bookId) {
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new BusinessException(BusinessError.BOOK_NOT_FOUND));
-
-        book.getChapters().forEach(c -> c.setAudioUrl(
-                storageService.createSignUrl(c.getAudioUrl(), 60L)
-        ));
+        // Chương là aggregate riêng: lấy qua ChapterRepository; ResponseMapper ký URL audio của từng chương
+        book.setChapters(chapterRepository.findByBookId(bookId));
         return responseMapper.toBookResponse(book);
     }
 
@@ -184,7 +191,7 @@ public class BookServiceImpl implements BookService {
         fileManagementService.moveToPermanent(req.getContentFile(), UploadType.PDF);
         fileManagementService.moveToPermanent(req.getCoverImage(), UploadType.IMAGE);
         // OCR mất nhiều thời gian: chạy ở thread riêng, và chỉ khi sách đã commit để thread đó thấy được sách
-        afterCommit(() -> ocrTaskExecutor.execute(() -> processContent(saved)));
+        transactionRunner.afterCommit(() -> backgroundJobRunner.submit(() -> processContent(saved)));
         return responseMapper.toBookResponse(saved);
     }
 
@@ -200,7 +207,7 @@ public class BookServiceImpl implements BookService {
                 throw new IllegalStateException("No chapters extracted from document");
             }
             chapters.forEach(chapter -> chapter.setBookId(book.getId()));
-            transactionTemplate.executeWithoutResult(status -> {
+            transactionRunner.inTransaction(() -> {
                 chapterRepository.saveAll(chapters);
                 book.setStatus(BookStatus.UNPUBLISHED);
                 bookRepository.updateStatus(book.getId(), book.getStatus());
@@ -263,7 +270,7 @@ public class BookServiceImpl implements BookService {
         // Sách quay về PROCESSING nên bị gỡ khỏi cửa hàng cho đến khi có chương và audio mới.
         List<String> replacedChapterFiles = List.of();
         if (contentChanged) {
-            replacedChapterFiles = storedFilesOf(book.getChapters());
+            replacedChapterFiles = ChapterFiles.storedFilesOf(chapterRepository.findByBookId(bookId), chapterContentService);
             chapterRepository.deleteByBookId(bookId);
             book.setChapters(List.of());
             book.setStatus(BookStatus.PROCESSING);
@@ -272,36 +279,22 @@ public class BookServiceImpl implements BookService {
         bookRepository.update(book);
         moveIfNew(req.getContentFile(), oldContent, UploadType.PDF);
         moveIfNew(req.getCoverImage(), oldCover, UploadType.IMAGE);
-        deleteReplacedFile(oldCover, book.getCoverImage(), bookId);
-        deleteReplacedFile(oldContent, book.getContentFile(), bookId);
 
-        if (contentChanged) {
-            List<String> filesToDelete = replacedChapterFiles;
-            afterCommit(() -> ocrTaskExecutor.execute(() -> {
-                filesToDelete.forEach(path -> deleteReplacedFile(path, null, bookId));
-                processContent(book);
-            }));
-        }
+        // File cũ chỉ xóa khi giao dịch đã commit: rollback thì sách vẫn trỏ tới file cũ nên phải còn file
+        String newCover = book.getCoverImage();
+        String newContent = book.getContentFile();
+        List<String> filesToDelete = replacedChapterFiles;
+        transactionRunner.afterCommit(() -> {
+            deleteReplacedFile(oldCover, newCover, bookId);
+            deleteReplacedFile(oldContent, newContent, bookId);
+            if (contentChanged) {
+                backgroundJobRunner.submit(() -> {
+                    filesToDelete.forEach(path -> deleteReplacedFile(path, null, bookId));
+                    processContent(book);
+                });
+            }
+        });
         return getBookById(bookId);
-    }
-
-    /** Audio và ảnh trên storage của các chương; chương có nội dung không đọc được thì chỉ lấy audio. */
-    private List<String> storedFilesOf(List<Chapter> chapters) {
-        List<String> paths = new ArrayList<>();
-        for (Chapter chapter : chapters == null ? List.<Chapter>of() : chapters) {
-            if (StringUtils.isNotBlank(chapter.getAudioUrl())) {
-                paths.add(chapter.getAudioUrl());
-            }
-            try {
-                chapterContentService.attachments(chapter.getContent()).stream()
-                        .filter(ChapterAttachment.Image.class::isInstance)
-                        .map(attachment -> ((ChapterAttachment.Image) attachment).path())
-                        .forEach(paths::add);
-            } catch (Exception ex) {
-                log.warn("Không đọc được ảnh của chương {} để xóa: {}", chapter.getId(), ex.getMessage());
-            }
-        }
-        return paths;
     }
 
     @Override
@@ -309,34 +302,35 @@ public class BookServiceImpl implements BookService {
     public void deleteBook(Long bookId) {
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new BusinessException(BusinessError.BOOK_NOT_FOUND));
-
-        // 1. Xóa file trên GCS trước (nếu lỗi GCS thì vẫn tiếp tục xóa DB để tránh orphan)
-        if (book.getContentFile() != null) {
-            try {
-                storageService.delete(book.getContentFile());
-            } catch (Exception ex) {
-                log.warn("Không xóa được file PDF trên GCS cho book {}: {}",
-                        bookId, ex.getMessage());
-            }
+        // OCR đang chạy sẽ lưu chương vào sách đã bị xóa
+        if (book.getStatus() == BookStatus.PROCESSING) {
+            throw new BusinessException(BusinessError.BOOK_PROCESSING_CANNOT_DELETE);
         }
-        if (book.getCoverImage() != null) {
-            try {
-                storageService.delete(book.getCoverImage());
-            } catch (Exception ex) {
-                log.warn("Không xóa được file cover trên GCS cho book {}: {}",
-                        bookId, ex.getMessage());
-            }
+        // Xóa sách đã bán sẽ làm khách mất sách đã trả tiền và mất lịch sử doanh thu: chỉ cho ẩn sách
+        if (customerBookRepository.existsByBookId(bookId) || paymentRepository.existsByBookId(bookId)) {
+            throw new BusinessException(BusinessError.BOOK_HAS_TRANSACTIONS);
         }
 
-        // 2. Xóa book + cascade các bảng phụ thuộc (chapter, favorite, author, ...)
+        List<String> files = new ArrayList<>(ChapterFiles.storedFilesOf(chapterRepository.findByBookId(bookId), chapterContentService));
+        files.add(book.getContentFile());
+        files.add(book.getCoverImage());
+
+        // Mỗi repository chỉ xóa dữ liệu của mình; sách (kèm tác giả, thể loại) xóa sau cùng
+        listenProgressRepository.deleteByBookId(bookId);
+        bookFavoriteRepository.deleteByBookId(bookId);
+        reviewRepository.deleteByBookId(bookId);
+        chapterRepository.deleteByBookId(bookId);
         bookRepository.deleteById(bookId);
+
+        // File trên storage không rollback được nên chỉ xóa khi DB đã commit
+        transactionRunner.afterCommit(() -> files.forEach(path -> ChapterFiles.deleteQuietly(storageService, path)));
     }
 
     @Override
     public void publishBook(Long bookId) {
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new BusinessException(BusinessError.BOOK_NOT_FOUND));
-        book.getChapters().forEach(c -> {
+        chapterRepository.findByBookId(bookId).forEach(c -> {
             if (Objects.isNull(c.getAudioUrl()) || StringUtils.isBlank(c.getContent())) {
                 throw new BusinessException(BusinessError.BOOK_ERROR_PUBLISH);
             }
@@ -394,11 +388,8 @@ public class BookServiceImpl implements BookService {
         if (oldPath == null || oldPath.equals(newPath)) {
             return;
         }
-        try {
-            storageService.delete(oldPath);
-        } catch (Exception ex) {
-            log.warn("Không xóa được file cũ {} trên GCS cho book {}: {}", oldPath, bookId, ex.getMessage());
-        }
+        log.debug("Xóa file cũ {} của book {}", oldPath, bookId);
+        ChapterFiles.deleteQuietly(storageService, oldPath);
     }
 
     @Override

@@ -53,4 +53,8 @@ public class CustomerBookRepositoryAdapter implements CustomerBookRepository {
         return jpaCustomerBookRepository.countDistinctCustomers();
     }
 
+    @Override
+    public boolean existsByBookId(Long bookId) {
+        return jpaCustomerBookRepository.existsByBookId(bookId);
+    }
 }
