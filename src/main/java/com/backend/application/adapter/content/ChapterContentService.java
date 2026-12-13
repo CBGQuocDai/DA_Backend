@@ -41,6 +41,13 @@ public interface ChapterContentService {
     String withImageUrls(String content, UnaryOperator<String> urlOfPath);
 
     /**
+     * Tài liệu để hiển thị cho người đọc: ảnh được gắn URL ký tạm, bỏ đường dẫn storage và mô tả nội bộ.
+     *
+     * @throws com.backend.domain.exception.BusinessException nếu tài liệu không hợp lệ
+     */
+    String forReading(String content, UnaryOperator<String> urlOfPath);
+
+    /**
      * Ảnh và bảng của chương theo thứ tự xuất hiện; rỗng nếu chương chưa có nội dung.
      *
      * @throws com.backend.domain.exception.BusinessException nếu tài liệu không hợp lệ

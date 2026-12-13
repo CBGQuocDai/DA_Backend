@@ -289,6 +289,26 @@ public class ChapterServiceImpl implements ChapterService {
         return attachmentsPdf(chapters.get(index).title(), attachments);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public String getChapterContent(Long userId, Long bookId, Long chapterId) {
+        boolean published = bookRepository.findStatusById(bookId).filter(BookStatus.PUBLISHED::equals).isPresent();
+        if (!published) {
+            throw new BusinessException(BusinessError.BOOK_NOT_FOUND);
+        }
+        List<PlaybackChapter> chapters = chapterRepository.findPlaybackChaptersByBookId(bookId);
+        int index = IntStream.range(0, chapters.size())
+                .filter(i -> chapters.get(i).id().equals(chapterId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(BusinessError.CHAPTER_NOT_FOUND));
+        if (index >= Book.FREE_PREVIEW_CHAPTERS
+                && (userId == null || !customerBookRepository.existsByCustomerIdAndBookId(userId, bookId))) {
+            throw new BusinessException(BusinessError.FORBIDDEN);
+        }
+        String content = chapterRepository.findContentById(chapterId).orElse(null);
+        return chapterContentService.forReading(content, responseMapper::signUrl);
+    }
+
     /** Mỗi tệp đính kèm mang chú thích admin nhập trong editor, chưa có thì đánh số "Hình n", "Bảng n". */
     private byte[] attachmentsPdf(String chapterTitle, List<ChapterAttachment> attachments) {
         try (PdfDocument pdf = pdfService.create()) {
