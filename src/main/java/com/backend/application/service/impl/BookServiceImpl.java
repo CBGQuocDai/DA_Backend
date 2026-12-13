@@ -12,12 +12,9 @@ import com.backend.application.adapter.content.ChapterContentService;
 import com.backend.application.adapter.ocr.OcrBlock;
 import com.backend.application.adapter.ocr.OcrService;
 import com.backend.application.adapter.realtime.AdminEventPublisher;
-import com.backend.application.adapter.repository.BookFavoriteRepository;
 import com.backend.application.adapter.repository.BookRepository;
-import com.backend.application.adapter.repository.CustomerBookRepository;
 import com.backend.application.adapter.repository.CustomerRepository;
 import com.backend.application.adapter.repository.ChapterRepository;
-import com.backend.application.adapter.repository.ReviewRepository;
 import com.backend.application.adapter.storage.StorageService;
 import com.backend.application.dto.request.book.BookRequest;
 import com.backend.application.dto.response.PageResponse;
@@ -91,9 +88,6 @@ public class BookServiceImpl implements BookService {
     private final ListenProgressRepository listenProgressRepository;
     private final FileManagementService fileManagementService;
     private final ResponseMapper responseMapper;
-    private final CustomerBookRepository customerBookRepository;
-    private final BookFavoriteRepository bookFavoriteRepository;
-    private final ReviewRepository reviewRepository;
     private final ContentBasedScorer contentBasedScorer = new ContentBasedScorer();
 
     // Gợi ý sách mới nhất đã xuất bản cho khách
