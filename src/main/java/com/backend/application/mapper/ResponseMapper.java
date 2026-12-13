@@ -164,11 +164,16 @@ public class ResponseMapper {
                 .title(chapter.getTitle())
                 .chapterOrder(chapter.getChapterOrder())
                 .duration(chapter.getDuration())
-                .audioUrl(chapter.getAudioUrl())
+                .audioUrl(signAudio(chapter.getAudioUrl()))
                 .content(signImages(chapter.getContent()))
                 .readingSpeed(chapter.getReadingSpeed())
                 .status(chapter.getStatus())
                 .build();
+    }
+
+    /** Audio lưu đường dẫn trên storage; client cần URL ký có thời hạn để phát. */
+    private String signAudio(String audioPath) {
+        return audioPath == null || audioPath.isBlank() ? null : signUrl(audioPath);
     }
 
     private String signImages(String content) {

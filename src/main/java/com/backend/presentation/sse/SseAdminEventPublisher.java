@@ -1,7 +1,6 @@
-package com.backend.infrastructure.sse;
+package com.backend.presentation.sse;
 
 import com.backend.application.adapter.realtime.AdminEventPublisher;
-import com.backend.application.adapter.realtime.AdminEventStream;
 import com.backend.domain.valueobject.BookStatus;
 import com.backend.domain.valueobject.ChapterStatus;
 import lombok.extern.slf4j.Slf4j;
@@ -19,10 +18,11 @@ import java.util.function.Supplier;
 /**
  * Giữ các kết nối SSE của admin trong bộ nhớ và phát event tới tất cả.
  * Chỉ đúng khi backend chạy một instance: event phát ở instance nào thì chỉ admin nối vào instance đó nhận được.
+ * Nằm ở presentation vì SSE là kênh giao tiếp HTTP với trình duyệt; tầng application chỉ biết port {@link AdminEventPublisher}.
  */
 @Component
 @Slf4j
-public class SseAdminEventPublisher implements AdminEventPublisher, AdminEventStream {
+public class SseAdminEventPublisher implements AdminEventPublisher {
 
     static final String BOOK_STATUS_EVENT = "book-status";
     static final String CHAPTER_STATUS_EVENT = "chapter-status";
@@ -37,7 +37,7 @@ public class SseAdminEventPublisher implements AdminEventPublisher, AdminEventSt
 
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
-    @Override
+    /** Mở một kết nối SSE nhận các event trạng thái sách / chương. */
     public SseEmitter subscribe() {
         // Không đặt timeout: kết nối chết được phát hiện qua heartbeat
         return register(new SseEmitter(0L));

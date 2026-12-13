@@ -19,6 +19,4 @@ public interface VoiceRepository {
     Optional<Voice> findById(Long id);
     /** Xóa giọng đọc theo ID. */
     void deleteById(Long id);
-    /** Có cuốn sách nào đang dùng giọng đọc này không. */
-    boolean isUsedByAnyBook(Long id);
 }

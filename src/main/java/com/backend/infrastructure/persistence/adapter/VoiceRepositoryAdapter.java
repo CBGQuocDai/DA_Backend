@@ -5,7 +5,6 @@ import com.backend.application.dto.response.PageResponse;
 import com.backend.infrastructure.persistence.mapper.VoiceMapper;
 import com.backend.domain.model.Voice;
 import com.backend.infrastructure.persistence.entity.JpaVoiceEntity;
-import com.backend.infrastructure.persistence.repository.JpaBookRepository;
 import com.backend.infrastructure.persistence.repository.JpaVoiceRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -21,7 +20,6 @@ import java.util.Optional;
 public class VoiceRepositoryAdapter implements VoiceRepository {
 
     private final JpaVoiceRepository jpaVoiceRepository;
-    private final JpaBookRepository jpaBookRepository;
     private final VoiceMapper voiceMapper;
 
     @Override
@@ -61,10 +59,5 @@ public class VoiceRepositoryAdapter implements VoiceRepository {
     @Override
     public void deleteById(Long id) {
         jpaVoiceRepository.deleteById(id);
-    }
-
-    @Override
-    public boolean isUsedByAnyBook(Long id) {
-        return jpaBookRepository.existsByVoiceId(id);
     }
 }

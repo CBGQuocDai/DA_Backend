@@ -114,8 +114,8 @@ public class ChapterController {
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{chapterId}")
     public ResponseEntity<Void> deleteChapter(
-        @PathVariable Long chapterId) {
-        chapterService.deleteChapter(chapterId);
+        @PathVariable Long bookId, @PathVariable Long chapterId) {
+        chapterService.deleteChapter(bookId, chapterId);
         return ResponseEntity.noContent().build();
     }
 

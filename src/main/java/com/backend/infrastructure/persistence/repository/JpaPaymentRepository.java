@@ -35,4 +35,6 @@ public interface JpaPaymentRepository extends JpaRepository<JpaPaymentEntity, Lo
             GROUP BY t.yr, t.mo
             """, nativeQuery = true)
     List<MonthlyTotalProjection> sumPaidByMonth(@Param("from") Instant from, @Param("offsetSeconds") int offsetSeconds);
+
+    boolean existsByBookId(Long bookId);
 }

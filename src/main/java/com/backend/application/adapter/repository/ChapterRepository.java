@@ -37,4 +37,7 @@ public interface ChapterRepository {
 
     /** Xóa chương theo ID. */
     void deleteById(Long id);
+
+    /** Xóa mọi chương của sách. */
+    void deleteByBookId(Long bookId);
 }

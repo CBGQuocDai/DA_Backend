@@ -34,4 +34,6 @@ public interface JpaCustomerBookRepository extends JpaRepository<JpaCustomerBook
 
     @Query("SELECT COUNT(DISTINCT cb.customerId) FROM JpaCustomerBookEntity cb")
     long countDistinctCustomers();
+
+    boolean existsByBookId(Long bookId);
 }
