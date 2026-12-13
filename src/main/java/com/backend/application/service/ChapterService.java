@@ -32,6 +32,12 @@ public interface ChapterService {
      */
     byte[] getAttachmentsPdf(Long userId, boolean isAdmin, Long bookId, Long chapterId);
 
+    /**
+     * Nội dung tài liệu (JSON) để đọc của chương. người dùng xem được
+     * các chương miễn phí của sách đã xuất bản ({@code userId} có thể null), còn các chương sau cần đã mua sách.
+     */
+    String getChapterContent(Long userId, Long bookId, Long chapterId);
+
     //    hàm xử lý event khi tts báo gen audio xong
     void handleAudioResult(GenerateAudioResult result);
 }

@@ -11,6 +11,7 @@ import com.backend.application.dto.request.book.chapter.ChapterUpdateRequest;
 import com.backend.presentation.dto.ApiResponse;
 import com.backend.application.dto.response.chapter.ChapterResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -109,6 +110,18 @@ public class ChapterController {
             .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
                 .filename("tep-dinh-kem.pdf").build().toString())
             .body(pdf);
+    }
+
+    /** Nội dung tài liệu (JSON) của chương để người đọc xem */
+    @GetMapping("/{chapterId}/content")
+    public ResponseEntity<ApiResponse<String>> getChapterContent(
+        @AuthenticationPrincipal Long userId,
+        @PathVariable Long bookId,
+        @PathVariable Long chapterId) {
+        String content = chapterService.getChapterContent(userId, bookId, chapterId);
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore())
+            .body(ApiResponse.<String>builder().data(content).build());
     }
 
     @PreAuthorize("hasRole('ADMIN')")
