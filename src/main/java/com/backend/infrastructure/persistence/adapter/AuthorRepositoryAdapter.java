@@ -5,7 +5,6 @@ import com.backend.application.dto.response.PageResponse;
 import com.backend.domain.model.Author;
 import com.backend.infrastructure.persistence.mapper.AuthorMapper;
 import com.backend.infrastructure.persistence.repository.JpaAuthorRepository;
-import com.backend.infrastructure.persistence.repository.JpaBookAuthorRepository;
 import com.backend.infrastructure.persistence.util.LikePatterns;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -22,7 +21,6 @@ import java.util.Optional;
 public class AuthorRepositoryAdapter implements AuthorRepository {
 
     private final JpaAuthorRepository jpaAuthorRepository;
-    private final JpaBookAuthorRepository jpaBookAuthorRepository;
     private final AuthorMapper authorMapper;
 
     private static final String ACCENTED = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
@@ -64,10 +62,5 @@ public class AuthorRepositoryAdapter implements AuthorRepository {
     @Override
     public void deleteById(Long id) {
         jpaAuthorRepository.deleteById(id);
-    }
-
-    @Override
-    public boolean isUsedByAnyBook(Long id) {
-        return jpaBookAuthorRepository.existsByAuthorId(id);
     }
 }

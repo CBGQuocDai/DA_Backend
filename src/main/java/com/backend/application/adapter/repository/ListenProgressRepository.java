@@ -13,4 +13,7 @@ public interface ListenProgressRepository {
 
     // Lưu hoặc cập nhật bản ghi tiến độ nghe
     ListenProgress save(ListenProgress progress);
+
+    // Xóa tiến độ nghe của mọi khách hàng với sách (dùng khi xóa sách)
+    void deleteByBookId(Long bookId);
 }

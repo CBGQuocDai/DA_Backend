@@ -8,7 +8,6 @@ import com.backend.domain.valueobject.BusinessError;
 import com.backend.domain.model.CategoryStat;
 import com.backend.domain.valueobject.BestsellerPeriod;
 import com.backend.infrastructure.persistence.mapper.CategoryMapper;
-import com.backend.infrastructure.persistence.repository.JpaBookCategoryRepository;
 import com.backend.infrastructure.persistence.repository.JpaCategoryRepository;
 import com.backend.infrastructure.persistence.util.LikePatterns;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +23,6 @@ import java.util.Optional;
 public class CategoryRepositoryAdapter implements CategoryRepository {
 
     private final JpaCategoryRepository jpaCategoryRepository;
-    private final JpaBookCategoryRepository jpaBookCategoryRepository;
     private final CategoryMapper categoryMapper;
 
     @Override
@@ -64,11 +62,6 @@ public class CategoryRepositoryAdapter implements CategoryRepository {
     @Override
     public void deleteById(Long id) {
         jpaCategoryRepository.deleteById(id);
-    }
-
-    @Override
-    public boolean isUsedByAnyBook(Long id) {
-        return jpaBookCategoryRepository.existsByCategoryId(id);
     }
 
     @Override

@@ -1,5 +1,7 @@
 package com.backend.application.service.impl;
 
+import com.backend.application.adapter.repository.BookRepository;
+
 import com.backend.application.adapter.repository.AuthorRepository;
 import com.backend.application.adapter.storage.StorageService;
 import com.backend.application.dto.request.author.AuthorRequest;
@@ -27,6 +29,7 @@ import java.util.Objects;
 public class AuthorServiceImpl implements AuthorService {
 
     private final AuthorRepository authorRepository;
+    private final BookRepository bookRepository;
     private final FileManagementService fileManagementService;
     private final StorageService storageService;
     private final ResponseMapper responseMapper;
@@ -96,7 +99,7 @@ public class AuthorServiceImpl implements AuthorService {
     public void deleteAuthor(Long authorId) {
         Author author = authorRepository.findById(authorId)
                 .orElseThrow(() -> new BusinessException(BusinessError.AUTHOR_NOT_FOUND));
-        if (authorRepository.isUsedByAnyBook(authorId)) {
+        if (bookRepository.existsByAuthorId(authorId)) {
             throw new BusinessException(BusinessError.AUTHOR_IN_USE);
         }
         authorRepository.deleteById(authorId);

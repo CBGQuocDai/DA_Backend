@@ -1,5 +1,7 @@
 package com.backend.application.service.impl;
 
+import com.backend.application.adapter.repository.BookRepository;
+
 import com.backend.application.adapter.repository.CategoryRepository;
 import com.backend.application.dto.request.category.CategoryRequest;
 import com.backend.application.dto.response.PageResponse;
@@ -22,6 +24,7 @@ import java.util.List;
 public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final BookRepository bookRepository;
     private final ResponseMapper responseMapper;
 
     @Override
@@ -63,7 +66,7 @@ public class CategoryServiceImpl implements CategoryService {
     public void deleteCategory(Long categoryId) {
         categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new BusinessException(BusinessError.CATEGORY_NOT_FOUND));
-        if (categoryRepository.isUsedByAnyBook(categoryId)) {
+        if (bookRepository.existsByCategoryId(categoryId)) {
             throw new BusinessException(BusinessError.CATEGORY_IN_USE);
         }
         categoryRepository.deleteById(categoryId);

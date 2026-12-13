@@ -24,4 +24,7 @@ public interface PaymentRepository {
      * (độ lệch múi giờ của client) trước khi chia tháng. Bỏ qua tháng trống.
      */
     List<MonthlyTotal> sumPaidByMonth(Instant from, ZoneOffset offset);
+
+    /** Sách đã có giao dịch thanh toán nào chưa (kể cả đang chờ). */
+    boolean existsByBookId(Long bookId);
 }

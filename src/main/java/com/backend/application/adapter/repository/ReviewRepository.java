@@ -29,4 +29,7 @@ public interface ReviewRepository {
 
     /** Tổng hợp điểm trung bình, số lượng và phân bố số sao của tất cả sách. */
     ReviewSummaryResponse getOverallSummary();
+
+    /** Xóa mọi đánh giá của sách (dùng khi xóa sách). */
+    void deleteByBookId(Long bookId);
 }

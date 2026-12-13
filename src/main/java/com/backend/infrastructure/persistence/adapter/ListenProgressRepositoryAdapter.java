@@ -37,4 +37,9 @@ public class ListenProgressRepositoryAdapter implements ListenProgressRepository
     public ListenProgress save(ListenProgress progress) {
         return mapper.toDomain(repository.save(mapper.toEntity(progress)));
     }
+
+    @Override
+    public void deleteByBookId(Long bookId) {
+        repository.deleteByBookId(bookId);
+    }
 }

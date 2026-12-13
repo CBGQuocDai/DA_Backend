@@ -4,7 +4,9 @@ package com.backend.application.service.impl;
 import com.backend.application.service.FileManagementService;
 import com.backend.application.service.VoiceService;
 import com.backend.application.adapter.audio.AudioConverter;
+import com.backend.application.adapter.repository.BookRepository;
 import com.backend.application.adapter.repository.VoiceRepository;
+import com.backend.application.adapter.transaction.TransactionRunner;
 import com.backend.application.adapter.storage.StorageService;
 import com.backend.application.dto.request.voice.VoiceRequest;
 import com.backend.application.dto.response.PageResponse;
@@ -35,6 +37,8 @@ public class VoiceServiceImpl implements VoiceService {
     private final FileManagementService fileManagementService;
     private final ResponseMapper responseMapper;
     private final AudioConverter audioConverter;
+    private final BookRepository bookRepository;
+    private final TransactionRunner transactionRunner;
 
     /** MP3 samples end up as WAV (the TTS worker needs WAV), under a path of their own. */
     private String targetPath(String tempPath) {
@@ -100,7 +104,8 @@ public class VoiceServiceImpl implements VoiceService {
         if (newSample) {
             publishExampleAudio(requested, updated.getExampleAudio());
             if (oldExampleAudio != null) {
-                deleteQuietly(oldExampleAudio);
+                // Rollback thì giọng vẫn trỏ tới file cũ, nên chỉ xóa khi đã commit
+                transactionRunner.afterCommit(() -> deleteQuietly(oldExampleAudio));
             }
         }
         return responseMapper.toVoiceResponse(updated);
@@ -116,7 +121,7 @@ public class VoiceServiceImpl implements VoiceService {
     @Transactional
     public void deleteVoice(Long voiceId) {
         // Khóa ngoại books.voice_id sẽ chặn lệnh xóa; báo lý do rõ ràng thay vì lỗi hệ thống
-        if (voiceRepository.isUsedByAnyBook(voiceId)) {
+        if (bookRepository.existsByVoiceId(voiceId)) {
             throw new BusinessException(BusinessError.VOICE_IN_USE);
         }
         voiceRepository.deleteById(voiceId);
