@@ -8,13 +8,15 @@ import java.util.UUID;
 
 @Getter
 public enum UploadType {
-    IMAGE("images/", 5L * 1024L * 1024L,
+    // Ảnh hiển thị thẳng trên web (bìa, avatar) nên giữ nhẹ
+    IMAGE("images/", 2L * 1024L * 1024L,
             Map.of("jpg", List.of("image/jpeg", "image/png", "image/webp"),
                     "jpeg", List.of("image/jpeg", "image/png", "image/webp"),
                     "png", List.of("image/png", "image/jpeg", "image/webp"),
                     "webp", List.of("image/webp", "image/jpeg", "image/png")),
             BusinessError.IMAGE_FORMAT_INCORRECT, BusinessError.IMAGE_TOO_LARGE),
-    AUDIO("audio/", 10L * 1024L * 1024L, AudioFormats.CONTENT_TYPES,
+    // Đủ cho một chương khoảng 20 phút kể cả file WAV
+    AUDIO("audio/", 100L * 1024L * 1024L, AudioFormats.CONTENT_TYPES,
             BusinessError.AUDIO_FORMAT_INCORRECT, BusinessError.AUDIO_TOO_LARGE),
     // Reference clip for voice cloning: OmniVoice works best with a few seconds of speech
     VOICE_SAMPLE("voices/", 5L * 1024L * 1024L, AudioFormats.CONTENT_TYPES,
