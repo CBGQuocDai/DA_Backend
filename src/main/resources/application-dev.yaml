@@ -11,7 +11,7 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
   jpa:
-    show-sql: true
+    show-sql: false
     hibernate:
       ddl-auto: validate
     properties:
@@ -70,8 +70,6 @@ logging:
     path: ./logs
   level:
     root: INFO
-    com.backend: DEBUG
-    org.springframework: INFO
 
 # SePay Webhook Configuration
 sepay:
