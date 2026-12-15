@@ -13,7 +13,6 @@ public interface ChapterChatMapper {
     ChatConversation toConversationDomain(JpaChatConversationEntity entity);
 
     @Mapping(target = "customer", ignore = true)
-    @Mapping(target = "book", ignore = true)
     @Mapping(target = "chapter", ignore = true)
     JpaChatConversationEntity toConversationEntity(ChatConversation domain);
 

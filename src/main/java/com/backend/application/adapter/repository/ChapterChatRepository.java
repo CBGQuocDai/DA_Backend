@@ -12,7 +12,7 @@ public interface ChapterChatRepository {
 
     Optional<ChatConversation> findByIdAndCustomerId(Long id, Long customerId);
 
-    List<ChatConversation> getChatConversations(Long customerId, Long bookId, Long chapterId);
+    List<ChatConversation> getChatConversations(Long customerId, Long chapterId);
 
     List<ChatMessage> getChatMessages(Long conversationId);
 

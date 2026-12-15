@@ -51,28 +51,28 @@ public class ChapterChatServiceImpl implements ChapterChatService {
                 new ChatConversation(
                         null,
                         customerId,
-                        bookId,
                         chapterId,
                         now,
                         now
                 )
         );
-        return responseMapper.toChapterChatConversation(created);
+        return responseMapper.toChapterChatConversation(created, bookId);
     }
 
     @Override
     public List<ChapterChatConversationResponse> getChatConversations(Long customerId, Long bookId, Long chapterId) {
         verifyChapterAccess(customerId, bookId, chapterId);
-        return chapterChatRepository.getChatConversations(customerId, bookId, chapterId)
+        return chapterChatRepository.getChatConversations(customerId, chapterId)
                 .stream()
-                .map(responseMapper::toChapterChatConversation)
+                .map(conversation -> responseMapper.toChapterChatConversation(conversation, bookId))
                 .toList();
     }
 
     @Override
     public List<ChapterChatMessageResponse> getChatMessages(Long customerId, Long conversationId) {
         ChatConversation conversation = findByIdAndCustomerId(customerId, conversationId);
-        verifyChapterAccess(customerId, conversation.bookId(), conversation.chapterId());
+        Long bookId = resolveBookId(conversation.chapterId());
+        verifyChapterAccess(customerId, bookId, conversation.chapterId());
         return chapterChatRepository.getChatMessages(conversationId)
                 .stream()
                 .map(responseMapper::toChapterChatMessage)
@@ -89,7 +89,8 @@ public class ChapterChatServiceImpl implements ChapterChatService {
         }
 
         ChatConversation conversation = findByIdAndCustomerId(customerId, conversationId);
-        ChapterScope scope = verifyChapterAccess(customerId, conversation.bookId(), conversation.chapterId());
+        Long bookId = resolveBookId(conversation.chapterId());
+        ChapterScope scope = verifyChapterAccess(customerId, bookId, conversation.chapterId());
         String chapterText = loadChapterText(scope.chapterId());
         String question = request.message().strip();
 
@@ -99,7 +100,7 @@ public class ChapterChatServiceImpl implements ChapterChatService {
         }
 
         // Quyền truy cập hoặc trạng thái phát hành sách có thể đã thay đổi trong lúc chờ AI
-        verifyChapterAccess(customerId, conversation.bookId(), conversation.chapterId());
+        verifyChapterAccess(customerId, bookId, conversation.chapterId());
 
         ChatMessage saved = chapterChatRepository.saveMessage(
                 conversationId,
@@ -147,6 +148,11 @@ public class ChapterChatServiceImpl implements ChapterChatService {
         }
         return chapterChatRepository.findByIdAndCustomerId(conversationId, customerId)
                 .orElseThrow(() -> new BusinessException(BusinessError.CHAT_CONVERSATION_NOT_FOUND));
+    }
+
+    private Long resolveBookId(Long chapterId) {
+        return chapterRepository.findBookIdById(chapterId)
+                .orElseThrow(() -> new BusinessException(BusinessError.CHAPTER_NOT_FOUND));
     }
 
     private ChapterScope verifyChapterAccess(Long customerId, Long bookId, Long chapterId) {

@@ -260,10 +260,10 @@ public class ResponseMapper {
         return items == null ? null : items.stream().map(mapper).toList();
     }
 
-    public ChapterChatConversationResponse toChapterChatConversation(ChatConversation conversation) {
+    public ChapterChatConversationResponse toChapterChatConversation(ChatConversation conversation, Long bookId) {
         return new ChapterChatConversationResponse(
                 conversation.id(),
-                conversation.bookId(),
+                bookId,
                 conversation.chapterId(),
                 conversation.createdAt(),
                 conversation.updatedAt());

@@ -11,6 +11,6 @@ public interface JpaChatConversationRepository extends JpaRepository<JpaChatConv
 
     Optional<JpaChatConversationEntity> findByIdAndCustomerId(Long id, Long customerId);
 
-    List<JpaChatConversationEntity> findByCustomerIdAndBookIdAndChapterId(
-            Long customerId, Long bookId, Long chapterId, Sort sort);
+    List<JpaChatConversationEntity> findByCustomerIdAndChapterId(
+            Long customerId, Long chapterId, Sort sort);
 }

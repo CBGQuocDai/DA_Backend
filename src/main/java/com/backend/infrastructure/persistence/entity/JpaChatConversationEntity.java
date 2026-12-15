@@ -16,7 +16,7 @@ import java.time.Instant;
         name = "tbl_chat_conversation",
         indexes = @Index(
                 name = "idx_chat_customer_chapter",
-                columnList = "customer_id,book_id,chapter_id,created_at"
+                columnList = "customer_id,chapter_id,created_at"
         )
 )
 @Getter
@@ -33,9 +33,6 @@ public class JpaChatConversationEntity {
     @Column(name = "customer_id", nullable = false)
     private Long customerId;
 
-    @Column(name = "book_id", nullable = false)
-    private Long bookId;
-
     @Column(name = "chapter_id", nullable = false)
     private Long chapterId;
 
@@ -49,11 +46,6 @@ public class JpaChatConversationEntity {
     @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "customer_id", insertable = false, updatable = false)
     private JpaCustomerEntity customer;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    @JoinColumn(name = "book_id", insertable = false, updatable = false)
-    private JpaBookEntity book;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @OnDelete(action = OnDeleteAction.CASCADE)

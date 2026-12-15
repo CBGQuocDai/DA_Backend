@@ -43,11 +43,10 @@ public class ChapterChatRepositoryAdapter implements ChapterChatRepository {
 
     @Override
     public List<ChatConversation> getChatConversations(
-            Long customerId, Long bookId, Long chapterId) {
+            Long customerId, Long chapterId) {
         return jpaConversationRepository
-                .findByCustomerIdAndBookIdAndChapterId(
+                .findByCustomerIdAndChapterId(
                         customerId,
-                        bookId,
                         chapterId,
                         Sort.by(Sort.Direction.DESC, "createdAt", "id")
                 )

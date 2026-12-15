@@ -45,6 +45,12 @@ public class ChapterRepositoryAdapter implements ChapterRepository {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Long> findBookIdById(Long id) {
+        return jpaChapterRepository.findBookIdById(id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<Integer> findMaxChapterOrder(Long bookId) {
         return jpaChapterRepository.findMaxChapterOrder(bookId);
     }

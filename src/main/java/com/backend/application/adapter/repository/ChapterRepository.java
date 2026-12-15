@@ -18,6 +18,9 @@ public interface ChapterRepository {
     /** Lấy tài liệu của chương mà không khóa; rỗng nếu chương không tồn tại hoặc chưa có nội dung. */
     Optional<String> findContentById(Long id);
 
+    /** Lấy ID sách của chương mà không khóa dòng. */
+    Optional<Long> findBookIdById(Long id);
+
     /** Lấy thứ tự chương lớn nhất của sách; trả về rỗng nếu chưa có chương. */
     Optional<Integer> findMaxChapterOrder(Long bookId);
 

@@ -47,6 +47,10 @@ public interface JpaChapterRepository extends JpaRepository<JpaChapterEntity, Lo
     @Query("SELECT c.content FROM JpaChapterEntity c WHERE c.id = :id")
     Optional<String> findContentById(@Param("id") Long id);
 
+    /** Lấy ID sách của chương mà không khóa dòng. */
+    @Query("SELECT c.bookId FROM JpaChapterEntity c WHERE c.id = :id")
+    Optional<Long> findBookIdById(@Param("id") Long id);
+
     /**
      * Lấy thứ tự chương lớn nhất của sách.
      */
