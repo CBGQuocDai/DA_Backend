@@ -21,11 +21,11 @@ public class ChapterChatProperties {
 
     @Min(0)
     @Max(100000)
-    private int maxHistoryCharacters = 12000;
+    private int maxHistoryCharacters = 10000;
 
     @Min(1)
     @Max(20)
-    private int historyTurns = 6;
+    private int historyTurns = 5;
 
     @Min(1)
     @Max(8192)

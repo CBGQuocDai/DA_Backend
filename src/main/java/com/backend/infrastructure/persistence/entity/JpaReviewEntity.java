@@ -18,7 +18,7 @@ public class JpaReviewEntity {
     private Long id;
 
     @Column(nullable = false)
-    private Double rate;
+    private Integer rate;
 
     @Column(columnDefinition = "TEXT")
     private String content;

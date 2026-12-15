@@ -14,8 +14,8 @@ import com.backend.application.mapper.ResponseMapper;
 import com.backend.application.service.ChapterChatService;
 import com.backend.domain.exception.BusinessException;
 import com.backend.domain.model.Book;
-import com.backend.domain.model.ChapterChatConversation;
-import com.backend.domain.model.ChapterChatMessage;
+import com.backend.domain.model.ChatConversation;
+import com.backend.domain.model.ChatMessage;
 import com.backend.domain.valueobject.BookStatus;
 import com.backend.domain.valueobject.BusinessError;
 import com.backend.domain.valueobject.PlaybackChapter;
@@ -47,8 +47,8 @@ public class ChapterChatServiceImpl implements ChapterChatService {
         ChapterScope scope = verifyChapterAccess(customerId, bookId, chapterId);
         loadChapterText(scope.chapterId());
         Instant now = Instant.now();
-        ChapterChatConversation created = chapterChatRepository.createChatConversation(
-                new ChapterChatConversation(
+        ChatConversation created = chapterChatRepository.createChatConversation(
+                new ChatConversation(
                         null,
                         customerId,
                         bookId,
@@ -71,7 +71,7 @@ public class ChapterChatServiceImpl implements ChapterChatService {
 
     @Override
     public List<ChapterChatMessageResponse> getChatMessages(Long customerId, Long conversationId) {
-        ChapterChatConversation conversation = findByIdAndCustomerId(customerId, conversationId);
+        ChatConversation conversation = findByIdAndCustomerId(customerId, conversationId);
         verifyChapterAccess(customerId, conversation.bookId(), conversation.chapterId());
         return chapterChatRepository.getChatMessages(conversationId)
                 .stream()
@@ -88,7 +88,7 @@ public class ChapterChatServiceImpl implements ChapterChatService {
             throw new BusinessException(BusinessError.VALIDATION_FAILED);
         }
 
-        ChapterChatConversation conversation = findByIdAndCustomerId(customerId, conversationId);
+        ChatConversation conversation = findByIdAndCustomerId(customerId, conversationId);
         ChapterScope scope = verifyChapterAccess(customerId, conversation.bookId(), conversation.chapterId());
         String chapterText = loadChapterText(scope.chapterId());
         String question = request.message().strip();
@@ -101,10 +101,10 @@ public class ChapterChatServiceImpl implements ChapterChatService {
         // Quyền truy cập hoặc trạng thái phát hành sách có thể đã thay đổi trong lúc chờ AI
         verifyChapterAccess(customerId, conversation.bookId(), conversation.chapterId());
 
-        ChapterChatMessage saved = chapterChatRepository.saveMessage(
+        ChatMessage saved = chapterChatRepository.saveMessage(
                 conversationId,
                 customerId,
-                new ChapterChatMessage(
+                new ChatMessage(
                         null,
                         conversationId,
                         question,
@@ -138,7 +138,7 @@ public class ChapterChatServiceImpl implements ChapterChatService {
         }
     }
 
-    private ChapterChatConversation findByIdAndCustomerId(Long customerId, Long conversationId) {
+    private ChatConversation findByIdAndCustomerId(Long customerId, Long conversationId) {
         if (customerId == null) {
             throw new BusinessException(BusinessError.UNAUTHORIZED);
         }
@@ -196,12 +196,12 @@ public class ChapterChatServiceImpl implements ChapterChatService {
     }
 
     private List<ChapterChatGateway.Turn> buildRecentHistory(Long conversationId) {
-        List<ChapterChatMessage> recentMessages =
+        List<ChatMessage> recentMessages =
                 chapterChatRepository.recentMessages(conversationId, chapterChatProperties.getHistoryTurns());
         List<ChapterChatGateway.Turn> selectedTurns = new ArrayList<>();
         int remainingCharacters = chapterChatProperties.getMaxHistoryCharacters();
 
-        for (ChapterChatMessage message : recentMessages) {
+        for (ChatMessage message : recentMessages) {
             int turnLength = message.message().length() + message.answer().length();
             if (turnLength > remainingCharacters) {
                 break;

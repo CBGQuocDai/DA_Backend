@@ -25,7 +25,7 @@ public interface ReviewRepository {
     boolean existsByBookIdAndCustomerId(Long bookId, Long customerId);
 
     /** Lấy số sao khách hàng đã đánh giá cho từng sách: bookId -> số sao. */
-    Map<Long, Double> findRatingsByCustomerId(Long customerId);
+    Map<Long, Integer> findRatingsByCustomerId(Long customerId);
 
     /** Tổng hợp điểm trung bình, số lượng và phân bố số sao của tất cả sách. */
     ReviewSummaryResponse getOverallSummary();

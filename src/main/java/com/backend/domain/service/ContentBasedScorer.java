@@ -27,7 +27,7 @@ public final class ContentBasedScorer {
     private static final double AUTHOR_FACTOR = 1.5;
 
     /** Trả về tối đa {@code limit} ứng viên có điểm > 0, điểm cao trước; bằng điểm giữ thứ tự ban đầu. */
-    public List<BookStat> recommend(Set<Long> ownedIds, Set<Long> favoriteIds, Map<Long, Double> ratings,
+    public List<BookStat> recommend(Set<Long> ownedIds, Set<Long> favoriteIds, Map<Long, Integer> ratings,
                                     List<BookStat> candidates, Map<Long, BookFeature> features, int limit) {
         // 1. Dựng hồ sơ sở thích từ sách đã mua, đã thích, đã đánh giá (đánh giá thấp làm giảm điểm)
         Map<Long, Double> categoryWeights = new HashMap<>();
@@ -38,7 +38,7 @@ public final class ContentBasedScorer {
         for (Long bookId : interactedIds) {
             BookFeature book = features.get(bookId);
             if (book == null) continue;
-            Double rating = ratings.get(bookId);
+            Integer rating = ratings.get(bookId);
             double weight = (ownedIds.contains(bookId) ? OWNED_WEIGHT : 0)
                     + (favoriteIds.contains(bookId) ? FAVORITE_WEIGHT : 0)
                     + (rating != null ? RATING_WEIGHT * (rating - NEUTRAL_RATING) : 0);

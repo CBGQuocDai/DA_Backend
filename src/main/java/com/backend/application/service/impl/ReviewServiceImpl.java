@@ -65,7 +65,6 @@ public class ReviewServiceImpl implements ReviewService {
 
         saved.setCustomer(customer);
         saved.setBook(book);
-        saved.setVerifiedPurchase(true);
         return responseMapper.toReviewResponse(saved);
     }
 

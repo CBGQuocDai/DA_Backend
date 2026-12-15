@@ -13,7 +13,7 @@ import java.time.Instant;
 
 @Entity
 @Table(
-        name = "tbl_chapter_chat_message",
+        name = "tbl_chat_message",
         indexes = @Index(
                 name = "idx_chat_message_order",
                 columnList = "conversation_id,created_at,id"
@@ -24,7 +24,7 @@ import java.time.Instant;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class JpaChapterChatMessageEntity {
+public class JpaChatMessageEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,5 +45,5 @@ public class JpaChapterChatMessageEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "conversation_id", insertable = false, updatable = false)
-    private JpaChapterChatConversationEntity conversation;
+    private JpaChatConversationEntity conversation;
 }

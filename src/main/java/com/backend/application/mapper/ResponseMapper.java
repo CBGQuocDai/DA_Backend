@@ -26,8 +26,8 @@ import com.backend.domain.model.BookStat;
 import com.backend.domain.model.Category;
 import com.backend.domain.model.CategoryStat;
 import com.backend.domain.model.Chapter;
-import com.backend.domain.model.ChapterChatConversation;
-import com.backend.domain.model.ChapterChatMessage;
+import com.backend.domain.model.ChatConversation;
+import com.backend.domain.model.ChatMessage;
 import com.backend.domain.model.Customer;
 import com.backend.domain.exception.BusinessException;
 import com.backend.domain.valueobject.BusinessError;
@@ -215,18 +215,11 @@ public class ResponseMapper {
                 .id(review.getId())
                 .bookId(review.getBook() == null ? null : review.getBook().getId())
                 .rate(review.getRate())
-                .rating(review.getRate())
                 .content(review.getContent())
-                .comment(review.getContent())
                 .createAt(review.getCreateAt())
-                .createdAt(review.getCreateAt())
                 .customerId(customerId)
-                .userId(customerId)
                 .customerName(customerName)
-                .userName(customerName)
                 .customerAvatar(customerAvatar)
-                .userAvatar(customerAvatar)
-                .verifiedPurchase(review.isVerifiedPurchase())
                 .build();
     }
 
@@ -267,7 +260,7 @@ public class ResponseMapper {
         return items == null ? null : items.stream().map(mapper).toList();
     }
 
-    public ChapterChatConversationResponse toChapterChatConversation(ChapterChatConversation conversation) {
+    public ChapterChatConversationResponse toChapterChatConversation(ChatConversation conversation) {
         return new ChapterChatConversationResponse(
                 conversation.id(),
                 conversation.bookId(),
@@ -276,7 +269,7 @@ public class ResponseMapper {
                 conversation.updatedAt());
     }
 
-    public ChapterChatMessageResponse toChapterChatMessage(ChapterChatMessage message) {
+    public ChapterChatMessageResponse toChapterChatMessage(ChatMessage message) {
         return new ChapterChatMessageResponse(
                 message.id(),
                 message.message(),

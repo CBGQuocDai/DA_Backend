@@ -3,7 +3,7 @@ package com.backend.domain.model;
 import java.time.Instant;
 
 /** Một lượt hỏi của người đọc kèm câu trả lời AI đã hoàn tất. */
-public record ChapterChatMessage(
+public record ChatMessage(
         Long id,
         Long conversationId,
         String message,

@@ -42,7 +42,7 @@ class ContentBasedScorerTest {
                 100L, new BookFeature(100L, Set.of(3L), Set.of(10L)),
                 1L, new BookFeature(1L, Set.of(3L), Set.of(12L)));     // 0,5·(1 − 3) = −1
 
-        var result = new ContentBasedScorer().recommend(Set.of(), Set.of(), Map.of(100L, 1.0),
+        var result = new ContentBasedScorer().recommend(Set.of(), Set.of(), Map.of(100L, 1),
                 List.of(book(1L)), features, 10);
 
         assertThat(result).isEmpty();

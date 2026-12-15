@@ -15,12 +15,9 @@ import org.springframework.stereotype.Repository;
 public interface JpaReviewRepository extends JpaRepository<JpaReviewEntity, Long> {
 
     String REVIEW_VIEW = """
-            SELECT r.id AS id, r.bookId AS bookId, r.customerId AS userId,
-                   c.fullName AS userName, c.avatarUrl AS userAvatar,
-                   r.rate AS rating, r.content AS comment, r.createAt AS createdAt,
-                   CASE WHEN EXISTS (SELECT cb.id FROM JpaCustomerBookEntity cb
-                        WHERE cb.bookId = r.bookId AND cb.customerId = r.customerId)
-                        THEN TRUE ELSE FALSE END AS verifiedPurchase
+            SELECT r.id AS id, r.bookId AS bookId, r.customerId AS customerId,
+                   c.fullName AS customerName, c.avatarUrl AS customerAvatar,
+                   r.rate AS rate, r.content AS content, r.createAt AS createAt
             FROM JpaReviewEntity r LEFT JOIN r.customer c
             """;
 
@@ -37,7 +34,7 @@ public interface JpaReviewRepository extends JpaRepository<JpaReviewEntity, Long
     @Query(value = REVIEW_VIEW + " WHERE r.bookId = :bookId AND (:rating IS NULL OR r.rate = :rating)",
             countQuery = "SELECT COUNT(r) FROM JpaReviewEntity r WHERE r.bookId = :bookId AND (:rating IS NULL OR r.rate = :rating)")
     Page<ReviewListProjection> findReviewPage(@Param("bookId") Long bookId,
-                                             @Param("rating") Double rating, Pageable pageable);
+                                             @Param("rating") Integer rating, Pageable pageable);
 
     @Query(REVIEW_VIEW + " WHERE r.bookId = :bookId AND r.customerId = :customerId")
     List<ReviewListProjection> findOwnReview(@Param("bookId") Long bookId,

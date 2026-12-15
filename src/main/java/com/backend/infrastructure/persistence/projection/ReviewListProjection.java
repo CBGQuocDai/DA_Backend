@@ -5,11 +5,10 @@ import java.time.Instant;
 public interface ReviewListProjection {
     Long getId();
     Long getBookId();
-    Long getUserId();
-    String getUserName();
-    String getUserAvatar();
-    Double getRating();
-    String getComment();
-    Instant getCreatedAt();
-    boolean getVerifiedPurchase();
+    Long getCustomerId();
+    String getCustomerName();
+    String getCustomerAvatar();
+    Integer getRate();
+    String getContent();
+    Instant getCreateAt();
 }

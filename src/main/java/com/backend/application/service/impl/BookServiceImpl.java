@@ -120,7 +120,7 @@ public class BookServiceImpl implements BookService {
         Set<Long> ownedIds = customerBookRepository.findByCustomerId(customerId).stream()
                 .map(CustomerBook::getBookId).collect(Collectors.toSet());
         Set<Long> favoriteIds = new HashSet<>(bookFavoriteRepository.findBookIdsByCustomerId(customerId));
-        Map<Long, Double> ratings = reviewRepository.findRatingsByCustomerId(customerId);
+        Map<Long, Integer> ratings = reviewRepository.findRatingsByCustomerId(customerId);
         if (ownedIds.isEmpty() && favoriteIds.isEmpty() && ratings.isEmpty()) return List.of();
 
         // Ứng viên: sách đã xuất bản mà khách chưa mua và chưa thích, mới nhất trước

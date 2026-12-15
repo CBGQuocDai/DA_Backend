@@ -55,7 +55,7 @@ public class ReviewRepositoryAdapter implements ReviewRepository {
 
     @Override
     public PageResponse<Review> findPage(Long bookId, Integer rating, String sort, int page, int size) {
-        var result = jpaReviewRepository.findReviewPage(bookId, rating == null ? null : rating.doubleValue(),
+        var result = jpaReviewRepository.findReviewPage(bookId, rating,
                 PageRequest.of(page, size, reviewSort(sort)));
         return PageResponse.<Review>builder()
                 .content(result.getContent().stream().map(this::toDomain).toList())
@@ -93,7 +93,7 @@ public class ReviewRepositoryAdapter implements ReviewRepository {
     }
 
     @Override
-    public Map<Long, Double> findRatingsByCustomerId(Long customerId) {
+    public Map<Long, Integer> findRatingsByCustomerId(Long customerId) {
         return jpaReviewRepository.findByCustomerId(customerId).stream()
                 .collect(Collectors.toMap(JpaReviewEntity::getBookId, JpaReviewEntity::getRate,
                         (first, second) -> first));
@@ -108,9 +108,8 @@ public class ReviewRepositoryAdapter implements ReviewRepository {
 
     private Review toDomain(ReviewListProjection row) {
         return Review.builder().id(row.getId()).book(Book.builder().id(row.getBookId()).build())
-                .customer(Customer.builder().id(row.getUserId()).fullName(row.getUserName()).avatarUrl(row.getUserAvatar()).build())
-                .rate(row.getRating()).content(row.getComment()).createAt(row.getCreatedAt())
-                .verifiedPurchase(row.getVerifiedPurchase()).build();
+                .customer(Customer.builder().id(row.getCustomerId()).fullName(row.getCustomerName()).avatarUrl(row.getCustomerAvatar()).build())
+                .rate(row.getRate()).content(row.getContent()).createAt(row.getCreateAt()).build();
     }
 
     @Override

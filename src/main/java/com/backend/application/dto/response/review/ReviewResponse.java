@@ -17,17 +17,10 @@ public class ReviewResponse {
 
     private Long id;
     private Long bookId;
-    private Double rate;
-    private Double rating;
+    private Integer rate;
     private String content;
-    private String comment;
     private Instant createAt;
-    private Instant createdAt;
     private Long customerId;
-    private Long userId;
     private String customerName;
-    private String userName;
     private String customerAvatar;
-    private String userAvatar;
-    private boolean verifiedPurchase;
 }

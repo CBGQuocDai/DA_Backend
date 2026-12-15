@@ -11,11 +11,9 @@ import java.time.Instant;
 @Builder
 public class Review {
     private Long id;
-    private Double rate;
+    private Integer rate;
     private String content;
     private Instant createAt;
     private Customer customer;
     private Book book;
-    /** Read-model flag computed from the reviewer's actual book ownership. */
-    private boolean verifiedPurchase;
 }

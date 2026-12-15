@@ -1,22 +1,22 @@
 package com.backend.application.adapter.repository;
 
-import com.backend.domain.model.ChapterChatConversation;
-import com.backend.domain.model.ChapterChatMessage;
+import com.backend.domain.model.ChatConversation;
+import com.backend.domain.model.ChatMessage;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface ChapterChatRepository {
 
-    ChapterChatConversation createChatConversation(ChapterChatConversation conversation);
+    ChatConversation createChatConversation(ChatConversation conversation);
 
-    Optional<ChapterChatConversation> findByIdAndCustomerId(Long id, Long customerId);
+    Optional<ChatConversation> findByIdAndCustomerId(Long id, Long customerId);
 
-    List<ChapterChatConversation> getChatConversations(Long customerId, Long bookId, Long chapterId);
+    List<ChatConversation> getChatConversations(Long customerId, Long bookId, Long chapterId);
 
-    List<ChapterChatMessage> getChatMessages(Long conversationId);
+    List<ChatMessage> getChatMessages(Long conversationId);
 
-    List<ChapterChatMessage> recentMessages(Long conversationId, int limit);
+    List<ChatMessage> recentMessages(Long conversationId, int limit);
 
-    ChapterChatMessage saveMessage(Long conversationId, Long customerId, ChapterChatMessage message);
+    ChatMessage saveMessage(Long conversationId, Long customerId, ChatMessage message);
 }

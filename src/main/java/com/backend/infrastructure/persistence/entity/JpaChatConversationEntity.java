@@ -13,7 +13,7 @@ import java.time.Instant;
 
 @Entity
 @Table(
-        name = "tbl_chapter_chat_conversation",
+        name = "tbl_chat_conversation",
         indexes = @Index(
                 name = "idx_chat_customer_chapter",
                 columnList = "customer_id,book_id,chapter_id,created_at"
@@ -24,7 +24,7 @@ import java.time.Instant;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class JpaChapterChatConversationEntity {
+public class JpaChatConversationEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
