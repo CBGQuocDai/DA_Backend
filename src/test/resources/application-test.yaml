@@ -1,0 +1,48 @@
+# Profile "test": chạy test không cần Postgres / RabbitMQ / Redis / GCP thật.
+# Kích hoạt bằng @ActiveProfiles("test"); mọi secret dưới đây là giá trị giả.
+spring:
+  application:
+    name: backend
+  autoconfigure:
+    exclude:
+      - com.google.cloud.spring.autoconfigure.storage.GcpStorageAutoConfiguration
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    show-sql: false
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+      direct:
+        auto-startup: false
+  ai:
+    google:
+      genai:
+        api-key: test-api-key
+
+jwt:
+  secret: test-jwt-secret-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789
+  expiration: 86400000
+  issuer: test-issuer
+
+gcs:
+  bucket: test-bucket
+
+gcp:
+  documentai:
+    project-id: test-project
+    location: us
+    processor-id: test-processor
+
+sepay:
+  webhook:
+    secret: test-secret
