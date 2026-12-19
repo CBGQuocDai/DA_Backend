@@ -68,12 +68,17 @@ public class VoiceServiceImpl implements VoiceService {
         }
     }
 
+    /** Admin: danh sách giọng đọc mẫu (lọc theo tên), có phân trang. */
     @Override
     public PageResponse<VoiceResponse> getListVoice(String voiceName, int page, int size) {
         return responseMapper.toPageResponse(
                 voiceRepository.findAllByNameLike(voiceName, page, size), responseMapper::toVoiceResponse);
     }
 
+    /**
+     * Admin tạo giọng đọc từ file audio mẫu đã upload vào tmp/. Audio mẫu được tts-worker dùng để
+     * nhân bản giọng khi gen audio cho chương của các sách chọn giọng này.
+     */
     @Override
     @Transactional
     public VoiceResponse createVoice(VoiceRequest req) {
@@ -87,6 +92,7 @@ public class VoiceServiceImpl implements VoiceService {
         return responseMapper.toVoiceResponse(saved);
     }
 
+    /** Admin sửa giọng đọc; nếu đổi audio mẫu thì xử lý file mới như khi tạo và xóa file cũ sau commit. */
     @Override
     @Transactional
     public VoiceResponse updateVoice(Long voiceId, VoiceRequest req) {
@@ -117,6 +123,7 @@ public class VoiceServiceImpl implements VoiceService {
         voice.setExampleAudio(exampleAudio);
     }
 
+    /** Admin xóa giọng đọc; không cho xóa khi còn sách dùng giọng này. */
     @Override
     @Transactional
     public void deleteVoice(Long voiceId) {

@@ -54,6 +54,10 @@ public class AuthorServiceImpl implements AuthorService {
         return responseMapper.toAuthorResponse(author);
     }
 
+    /**
+     * Admin tạo tác giả; ảnh đại diện (tùy chọn) đã upload vào tmp/ được kiểm tra trước khi lưu
+     * và chuyển sang thư mục chính thức sau khi lưu.
+     */
     @Override
     @Transactional
     public AuthorResponse createAuthor(AuthorRequest req) {
@@ -70,6 +74,10 @@ public class AuthorServiceImpl implements AuthorService {
         return responseMapper.toAuthorResponse(saved);
     }
 
+    /**
+     * Admin sửa tác giả. Avatar mới (đường dẫn khác avatar hiện tại) được kiểm tra và chuyển khỏi tmp/;
+     * avatar cũ bị xóa khi được thay hoặc khi admin bỏ avatar.
+     */
     @Override
     @Transactional
     public AuthorResponse updateAuthor(Long authorId, AuthorRequest req) {
@@ -94,6 +102,7 @@ public class AuthorServiceImpl implements AuthorService {
         return responseMapper.toAuthorResponse(saved);
     }
 
+    /** Admin xóa tác giả; không cho xóa khi tác giả còn gắn với sách nào. */
     @Override
     @Transactional
     public void deleteAuthor(Long authorId) {

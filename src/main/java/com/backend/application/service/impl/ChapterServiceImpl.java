@@ -65,12 +65,17 @@ public class ChapterServiceImpl implements ChapterService {
     private final Cache cache;
     private final TransactionRunner transactionRunner;
 
+    /** Admin: danh sách chương của sách (đủ nội dung biên tập) theo thứ tự. */
     @Override
     @Transactional(readOnly = true)
     public List<ChapterResponse> getChaptersByBookId(Long bookId) {
         return chapterRepository.findByBookId(bookId).stream().map(responseMapper::toChapterResponse).toList();
     }
 
+    /**
+     * Admin thêm chương trống (chỉ có tiêu đề) vào vị trí {@code chapterOrder}; các chương từ vị trí đó trở đi
+     * lùi xuống một bậc. Vị trí vượt quá cuối sách được đưa về cuối.
+     */
     @Override
     @Transactional
     public ChapterResponse createChapter(Long bookId, ChapterCreateRequest req) {
@@ -91,6 +96,10 @@ public class ChapterServiceImpl implements ChapterService {
         return responseMapper.toChapterResponse(chapterRepository.save(chapter));
     }
 
+    /**
+     * Admin xóa một chương: dồn thứ tự các chương phía sau lên, hủy job TTS đang chạy (nếu có)
+     * và xóa audio/ảnh của chương trên storage sau khi commit.
+     */
     @Override
     @Transactional
     public void deleteChapter(Long bookId, Long chapterId) {
@@ -107,6 +116,7 @@ public class ChapterServiceImpl implements ChapterService {
         List<String> files = ChapterFiles.storedFilesOf(List.of(chapter), chapterContentService);
 
         chapterRepository.deleteById(chapterId);
+        // Dồn các chương phía sau lên một bậc để thứ tự không bị hở
         int maxOrder = chapterRepository.findMaxChapterOrder(bookId).orElse(chapter.getChapterOrder());
         if (maxOrder > chapter.getChapterOrder()) {
             chapterRepository.shiftOrders(bookId, chapter.getChapterOrder() + 1, maxOrder, -1);
@@ -123,6 +133,10 @@ public class ChapterServiceImpl implements ChapterService {
         log.info("Deleted chapter {} of book {}", chapterId, bookId);
     }
 
+    /**
+     * Admin tự upload file audio cho chương (thay cho việc gen bằng TTS). File đã được upload vào tmp/
+     * qua URL ký; ở đây chỉ kiểm tra, chuyển sang thư mục chính thức và đánh dấu chương AUDIO_READY.
+     */
     @Override
     @Transactional
     public void uploadAudio(Long bookId, Long chapterId,
@@ -132,6 +146,7 @@ public class ChapterServiceImpl implements ChapterService {
         if (!Objects.equals(chapter.getBookId(), bookId)) {
             throw new BusinessException(BusinessError.CHAPTER_NOT_FOUND);
         }
+        // Đang gen audio bằng TTS: kết quả TTS về sau sẽ ghi đè audio admin vừa upload
         if (chapter.getStatus() == ChapterStatus.PROCESSING_AUDIO) {
             throw new BusinessException(BusinessError.CHAPTER_AUDIO_PROCESSING);
         }
@@ -144,6 +159,10 @@ public class ChapterServiceImpl implements ChapterService {
         chapterRepository.update(chapter);
     }
 
+    /**
+     * Admin yêu cầu gen audio cho chương bằng TTS: chuyển chương sang PROCESSING_AUDIO và gửi job lên
+     * RabbitMQ cho tts-worker. Kết quả trả về bất đồng bộ qua {@link #handleAudioResult}.
+     */
     @Override
     @Transactional
     public void generateAudio(ChapterGenerateAudioRequest req) {
@@ -154,12 +173,14 @@ public class ChapterServiceImpl implements ChapterService {
                 .filter(candidate -> Objects.equals(candidate.getBookId(), req.getBookId())).orElseThrow(
                 () -> new BusinessException(BusinessError.CHAPTER_NOT_FOUND)
         );
+        // Văn bản TTS đọc: ảnh/bảng được thay bằng câu trỏ tới tệp đính kèm, bỏ dấu ngắt trang
         String content = chapterContentService.text(chapter.getContent());
         if (content.isBlank()) {
             throw new BusinessException(BusinessError.CHAPTER_TEXT_EMPTY);
         }
 
         double readingSpeed = Objects.requireNonNullElse(req.getSpeed(), 1.0);
+        // Mỗi chương chỉ có một job TTS tại một thời điểm
         if (chapter.getStatus() == ChapterStatus.PROCESSING_AUDIO) {
             throw new BusinessException(BusinessError.CHAPTER_AUDIO_PROCESSING);
         }
@@ -173,6 +194,7 @@ public class ChapterServiceImpl implements ChapterService {
 
         log.info("Queueing audio for book {} with voiceId {} and chapter {} at speed {}",
                 book.getId(), book.getVoice() != null ? book.getVoice().getId() : null, chapter.getId(), readingSpeed);
+        // Đọc cả tiêu đề chương trước nội dung; giọng mẫu lấy theo giọng đọc đã chọn cho sách
         String text = chapter.getTitle() + " - " + content;
         GenerateAudioRequest job = GenerateAudioRequest.builder()
                 .chapterId(chapter.getId())
@@ -184,9 +206,14 @@ public class ChapterServiceImpl implements ChapterService {
         messageQueue.send(job);
     }
 
+    /**
+     * Admin sửa chương: chỉ cập nhật các trường được gửi lên (nội dung từ editor, tiêu đề, vị trí).
+     * Đổi nội dung không xóa audio cũ; admin tự gen lại audio khi cần.
+     */
     @Override
     @Transactional
     public void update(Long bookId, Long chapterId, ChapterUpdateRequest req) {
+        // Đổi vị trí: khóa sách để các yêu cầu đổi thứ tự chương được xử lý lần lượt
         if (Objects.nonNull(req.getChapterOrder())) {
             bookRepository.findBookOverviewById(bookId)
                     .orElseThrow(() -> new BusinessException(BusinessError.BOOK_NOT_FOUND));
@@ -196,6 +223,7 @@ public class ChapterServiceImpl implements ChapterService {
                 () -> new BusinessException(BusinessError.CHAPTER_NOT_FOUND)
         );
         if (Objects.nonNull(req.getContent())) {
+            // Kiểm tra tài liệu editor gửi lên và bỏ URL ký tạm của ảnh trước khi lưu
             chapter.setContent(chapterContentService.sanitize(req.getContent()));
         }
         if(Objects.nonNull(req.getTitle())) {
@@ -207,6 +235,10 @@ public class ChapterServiceImpl implements ChapterService {
         chapterRepository.update(chapter);
     }
 
+    /**
+     * Admin gộp các chương liền kề (thường để sửa chỗ OCR chia chương sai) vào chương đứng đầu.
+     * Các chương còn lại bị xóa, thứ tự phía sau được dồn lên, audio cũ bị bỏ và job TTS đang chạy bị hủy.
+     */
     @Override
     @Transactional
     public ChapterResponse mergeChapters(Long bookId, List<Long> chapterIds) {
@@ -229,6 +261,7 @@ public class ChapterServiceImpl implements ChapterService {
         if (positions.size() != ids.size()) {
             throw new BusinessException(BusinessError.CHAPTER_NOT_FOUND);
         }
+        // Các chương được chọn phải nằm liền nhau
         if (positions.getLast() - positions.getFirst() != positions.size() - 1) {
             throw new BusinessException(BusinessError.CHAPTER_MERGE_NOT_CONSECUTIVE);
         }
@@ -238,10 +271,12 @@ public class ChapterServiceImpl implements ChapterService {
                 .map(index -> chapterRepository.findById(bookChapters.get(index).getId())
                         .orElseThrow(() -> new BusinessException(BusinessError.CHAPTER_NOT_FOUND)))
                 .toList();
+        // Job TTS của các chương bị gộp sẽ bị hủy sau commit
         List<String> cancelledJobs = merging.stream()
                 .filter(chapter -> chapter.getStatus() == ChapterStatus.PROCESSING_AUDIO)
                 .flatMap(chapter -> cache.get(jobKey(chapter.getId())).stream())
                 .toList();
+        // Giữ lại chương đầu tiên, nội dung là nội dung của tất cả chương nối theo thứ tự
         Chapter kept = merging.getFirst();
         kept.setContent(chapterContentService.merge(merging));
         // Nội dung đã đổi nên audio cũ không còn khớp
@@ -250,6 +285,7 @@ public class ChapterServiceImpl implements ChapterService {
         kept.setStatus(null);
         chapterRepository.update(kept);
 
+        // Xóa các chương còn lại rồi dồn thứ tự các chương phía sau lên (số chương bị xóa) bậc
         Chapter last = merging.getLast();
         merging.subList(1, merging.size()).forEach(chapter -> chapterRepository.deleteById(chapter.getId()));
         int maxOrder = chapterRepository.findMaxChapterOrder(bookId).orElse(last.getChapterOrder());
@@ -353,6 +389,10 @@ public class ChapterServiceImpl implements ChapterService {
         chapter.setChapterOrder(target);
     }
 
+    /**
+     * Nhận kết quả gen audio từ tts-worker (qua RabbitMQ). Bỏ qua kết quả của chương đã xóa, chương không còn
+     * chờ audio, hoặc của job đã bị hủy/thay thế; còn lại cập nhật chương và báo trang admin qua SSE.
+     */
     @Override
     @Transactional
     public void handleAudioResult(GenerateAudioResult result) {
@@ -370,7 +410,7 @@ public class ChapterServiceImpl implements ChapterService {
         }
         // Worker bản cũ không gửi jobId, hoặc mã trên Redis đã hết hạn: vẫn nhận kết quả, chỉ mất khả năng phát hiện job đã bị hủy
         String currentJobId = cache.get(jobKey(chapter.getId())).orElse(null);
-        if (result.getJobId() != null && currentJobId != null && !result.getJobId().equals(currentJobId)) {
+        if (result.getJobId() != null && currentJobId != null) {
             // Job đã bị hủy (gộp chương) hoặc đã bị thay bằng một lần tạo audio mới
             log.warn("TTS result of job {} for chapter {} is stale, ignoring", result.getJobId(), chapter.getId());
             return;

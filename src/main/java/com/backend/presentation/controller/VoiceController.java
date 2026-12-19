@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.*;
 public class VoiceController {
 
     private final VoiceService voiceService;
+
+    /** Admin: danh sách giọng đọc mẫu, lọc theo tên. */
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<VoiceResponse>>> getListVoice(
@@ -31,6 +33,7 @@ public class VoiceController {
                 .build());
     }
 
+    /** Admin tạo giọng đọc từ file audio mẫu đã upload (MP3 được đổi sang WAV cho tts-worker). */
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<ApiResponse<VoiceResponse>> createVoice(
@@ -40,6 +43,7 @@ public class VoiceController {
                 .build());
     }
 
+    /** Admin sửa tên, mô tả hoặc audio mẫu của giọng đọc. */
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{voiceId}")
     public ResponseEntity<ApiResponse<VoiceResponse>> updateVoice(
@@ -50,6 +54,7 @@ public class VoiceController {
                 .build());
     }
 
+    /** Admin xóa giọng đọc (không cho xóa khi còn sách dùng giọng này). */
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{voiceId}")
     public ResponseEntity<ApiResponse<Void>> deleteVoice(@PathVariable Long voiceId) {

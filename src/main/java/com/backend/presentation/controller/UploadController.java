@@ -25,6 +25,7 @@ public class UploadController {
 
     private final FileManagementService fileManagementService;
 
+    /** Admin xin URL ký để upload mọi loại file (PDF sách, ảnh, audio chương, audio mẫu giọng đọc). */
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/sign-url")
     public ResponseEntity<ApiResponse<UploadUrlResponse>> createUploadUrl(

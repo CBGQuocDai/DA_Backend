@@ -22,6 +22,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
+/**
+ * API dành cho trang quản trị: đăng nhập admin, thống kê dashboard và kênh SSE nhận trạng thái
+ * xử lý nền (OCR sách, gen audio chương).
+ */
 @RestController
 @RequestMapping("/admin")
 @RequiredArgsConstructor
@@ -31,6 +35,7 @@ public class AdminController {
     private final StatisticsService statisticsService;
     private final SseAdminEventPublisher adminEventStream;
 
+//    endpoint đăng nhập admin bằng email/mật khẩu, trả về access token (JWT)
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponse>> login(@Validated @RequestBody LoginRequest loginRequest) {
         LoginResponse data = adminService.login(loginRequest);
@@ -45,6 +50,7 @@ public class AdminController {
     public ResponseEntity<ApiResponse<StatisticsResponse>> getStatistics(
             @RequestParam(defaultValue = "12") int months,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime at) {
+        // Chỉ dùng múi giờ của client để chia tháng; thời điểm hiện tại lấy theo đồng hồ server
         ZoneOffset offset = at != null ? at.getOffset() : ZoneOffset.UTC;
         return ResponseEntity.ok(ApiResponse.<StatisticsResponse>builder()
                 .data(statisticsService.getStatistics(months, offset))

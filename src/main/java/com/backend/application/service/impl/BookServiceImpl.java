@@ -63,7 +63,7 @@ import java.util.UUID;
 @Slf4j
 public class BookServiceImpl implements BookService {
 
-    /** Books listed in the dashboard's bestseller section. */
+    /** Định dạng ảnh OCR được lưu lên storage, ánh xạ mime type -> đuôi file; định dạng khác bị bỏ qua. */
     private static final Map<String, String> OCR_IMAGE_EXTENSIONS = Map.of(
             "image/png", "png", "image/jpeg", "jpg", "image/webp", "webp", "image/gif", "gif");
     private static final int MAX_RECOMMENDATION_LIMIT = 30;
@@ -178,6 +178,7 @@ public class BookServiceImpl implements BookService {
         return chapterRepository.findPlaybackChaptersByBookId(bookId).stream().map(responseMapper::toCustomerChapter).toList();
     }
 
+    /** Admin: danh sách sách mọi trạng thái (lọc theo tên, thể loại, tác giả, trạng thái), có phân trang. */
     @Override
     public PageResponse<BookResponse> getBooks(String bookName, Long categoryId, Long authorId, BookStatus status,
                                                int page, int size) {
@@ -186,6 +187,7 @@ public class BookServiceImpl implements BookService {
                 responseMapper::toBookResponse);
     }
 
+    /** Admin: chi tiết sách kèm toàn bộ chương để biên tập. */
     @Override
     public BookResponse getBookById(Long bookId) {
         Book book = bookRepository.findById(bookId)
@@ -195,36 +197,51 @@ public class BookServiceImpl implements BookService {
         return responseMapper.toBookResponse(book);
     }
 
-    /** Verifies before saving and moves after: a failed save keeps the files in tmp/, a failed move rolls it back. */
+    /**
+     * Admin tạo sách mới từ file PDF và ảnh bìa đã upload vào tmp/. Sách được lưu ở trạng thái PROCESSING
+     * rồi OCR chạy nền; kết quả (UNPUBLISHED / FAILED) được đẩy về trang admin qua SSE.
+     * <p>
+     * Verifies before saving and moves after: a failed save keeps the files in tmp/, a failed move rolls it back.
+     */
     @Override
     @Transactional
     public BookResponse createBook(BookRequest req) {
+        // 1. Kiểm tra file upload tồn tại, đúng loại (theo nội dung thật) và không quá dung lượng
         fileManagementService.verifyUpload(req.getContentFile(), UploadType.PDF);
         fileManagementService.verifyUpload(req.getCoverImage(), UploadType.IMAGE);
 
+        // 2. Lưu sách với trạng thái PROCESSING: chưa có chương, chưa hiển thị cho khách
         Book book = new Book();
         applyRequest(book, req);
         book.setStatus(BookStatus.PROCESSING);
         Book saved = bookRepository.insert(book);
+        // 3. Chuyển file từ tmp/ sang thư mục chính thức (đường dẫn đã ghi vào sách ở bước 2)
         fileManagementService.moveToPermanent(req.getContentFile(), UploadType.PDF);
         fileManagementService.moveToPermanent(req.getCoverImage(), UploadType.IMAGE);
-        // OCR mất nhiều thời gian: chạy ở thread riêng, và chỉ khi sách đã commit để thread đó thấy được sách
+        // 4. OCR mất nhiều thời gian: chạy ở thread riêng, và chỉ khi sách đã commit để thread đó thấy được sách
         transactionRunner.afterCommit(() -> backgroundJobRunner.submit(() -> processContent(saved)));
         return responseMapper.toBookResponse(saved);
     }
 
-    /** OCR -> lưu ảnh -> chia chương -> lưu chương và chuyển sách sang UNPUBLISHED -> báo cho trang admin. */
+    /**
+     * OCR -> lưu ảnh -> chia chương -> lưu chương và chuyển sách sang UNPUBLISHED -> báo cho trang admin.
+     * Chạy trên thread nền nên không ném lỗi ra ngoài: mọi lỗi đều chuyển sách sang FAILED để admin upload lại.
+     */
     private void processContent(Book book) {
         // Ảnh đã upload, để xoá đi nếu không lưu được chương; so khớp theo đúng block chứ không theo nội dung
         Map<OcrBlock.Image, String> imagePaths = new IdentityHashMap<>();
         try {
+            // 1. Tải PDF từ storage và nhận dạng thành các block văn bản / ảnh / bảng
             List<OcrBlock> blocks = ocrService.recognize(storageService.load(book.getContentFile()));
+            // 2. Upload ảnh trích từ PDF lên storage để tài liệu chương tham chiếu theo đường dẫn
             storeImages(book.getId(), blocks, imagePaths);
+            // 3. Chia các block thành chương dựa trên heading đầu trang
             List<Chapter> chapters = ocrChapterMapper.toChapters(blocks, imagePaths);
             if (chapters.isEmpty()) {
                 throw new IllegalStateException("No chapters extracted from document");
             }
             chapters.forEach(chapter -> chapter.setBookId(book.getId()));
+            // 4. Lưu chương và đổi trạng thái sách trong cùng một giao dịch: không bao giờ có sách UNPUBLISHED thiếu chương
             transactionRunner.inTransaction(() -> {
                 chapterRepository.saveAll(chapters);
                 book.setStatus(BookStatus.UNPUBLISHED);
@@ -232,11 +249,13 @@ public class BookServiceImpl implements BookService {
             });
             log.info("Saved {} chapters for book {}", chapters.size(), book.getId());
         } catch (Exception e) {
+            // Lỗi ở bất kỳ bước nào: dọn ảnh đã upload và đánh dấu sách FAILED
             log.error("Error processing document for book: {}", book.getId(), e);
             imagePaths.values().forEach(this::deleteOcrImage);
             book.setStatus(BookStatus.FAILED);
             bookRepository.updateStatus(book.getId(), book.getStatus());
         }
+        // 5. Báo trạng thái mới cho các trang admin đang mở (SSE)
         adminEventPublisher.bookStatusChanged(book.getId(), book.getStatus());
     }
 
@@ -252,12 +271,14 @@ public class BookServiceImpl implements BookService {
                 log.warn("Skipping OCR image with unsupported mime type '{}'", image.mimeType());
                 continue;
             }
+            // Tên file ngẫu nhiên: images/books/{bookId}/{uuid}.{ext}
             String path = folder + UUID.randomUUID() + "." + extension;
             storageService.store(image.content(), path, image.mimeType());
             paths.put(image, path);
         }
     }
 
+    /** Xóa ảnh OCR khi pipeline lỗi; lỗi xóa chỉ ghi log để không che mất lỗi gốc. */
     private void deleteOcrImage(String path) {
         try {
             storageService.delete(path);
@@ -266,6 +287,10 @@ public class BookServiceImpl implements BookService {
         }
     }
 
+    /**
+     * Admin cập nhật thông tin sách. Đổi file PDF sẽ xóa toàn bộ chương cũ và OCR lại từ đầu;
+     * đổi ảnh bìa chỉ thay file. File cũ trên storage chỉ bị xóa sau khi giao dịch commit.
+     */
     @Override
     @Transactional
     public BookResponse updateBook(Long bookId, BookRequest req) {
@@ -280,6 +305,7 @@ public class BookServiceImpl implements BookService {
             throw new BusinessException(BusinessError.BOOK_CONTENT_PROCESSING);
         }
 
+        // Chỉ kiểm tra file thực sự mới; file giữ nguyên đã được kiểm tra từ lần lưu trước
         verifyIfNew(req.getContentFile(), oldContent, UploadType.PDF);
         verifyIfNew(req.getCoverImage(), oldCover, UploadType.IMAGE);
         applyRequest(book, req);
@@ -306,6 +332,7 @@ public class BookServiceImpl implements BookService {
             deleteReplacedFile(oldCover, newCover, bookId);
             deleteReplacedFile(oldContent, newContent, bookId);
             if (contentChanged) {
+                // Dọn audio/ảnh của chương cũ rồi chạy lại pipeline OCR với file PDF mới, trên thread nền
                 backgroundJobRunner.submit(() -> {
                     filesToDelete.forEach(path -> deleteReplacedFile(path, null, bookId));
                     processContent(book);
@@ -315,6 +342,10 @@ public class BookServiceImpl implements BookService {
         return getBookById(bookId);
     }
 
+    /**
+     * Admin xóa hẳn sách cùng dữ liệu liên quan (chương, đánh giá, yêu thích, tiến độ nghe) và file trên storage.
+     * Không cho xóa sách đang OCR hoặc đã phát sinh giao dịch.
+     */
     @Override
     @Transactional
     public void deleteBook(Long bookId) {
@@ -329,6 +360,7 @@ public class BookServiceImpl implements BookService {
             throw new BusinessException(BusinessError.BOOK_HAS_TRANSACTIONS);
         }
 
+        // Gom đường dẫn file trước khi xóa dữ liệu: audio + ảnh của các chương, file PDF và ảnh bìa
         List<String> files = new ArrayList<>(ChapterFiles.storedFilesOf(chapterRepository.findByBookId(bookId), chapterContentService));
         files.add(book.getContentFile());
         files.add(book.getCoverImage());
@@ -344,6 +376,10 @@ public class BookServiceImpl implements BookService {
         transactionRunner.afterCommit(() -> files.forEach(path -> ChapterFiles.deleteQuietly(storageService, path)));
     }
 
+    /**
+     * Admin xuất bản sách cho khách hàng. Mọi chương phải có nội dung và audio,
+     * nếu không khách sẽ gặp chương không nghe được.
+     */
     @Override
     public void publishBook(Long bookId) {
         Book book = bookRepository.findById(bookId)
@@ -357,6 +393,7 @@ public class BookServiceImpl implements BookService {
         bookRepository.update(book);
     }
 
+    /** Admin gỡ sách khỏi cửa hàng (ẩn với khách chưa mua); dữ liệu và quyền sở hữu của khách vẫn giữ nguyên. */
     @Override
     public void unpublishBook(Long bookId) {
         Book book = bookRepository.findById(bookId)
@@ -381,10 +418,12 @@ public class BookServiceImpl implements BookService {
         book.setCoverImage(resolveFile(req.getCoverImage(), book.getCoverImage(), UploadType.IMAGE));
     }
 
+    /** Đường dẫn lưu trong sách: file mới -> đường dẫn chính thức (bỏ tmp/), file cũ -> giữ nguyên. */
     private String resolveFile(String requested, String current, UploadType type) {
         return isNewFile(requested, current) ? type.permanentPath(requested) : current;
     }
 
+    /** Frontend gửi lại đúng đường dẫn hiện tại khi không đổi file, đường dẫn tmp/ khi đã upload file mới. */
     private boolean isNewFile(String requested, String current) {
         return !requested.equals(current);
     }
@@ -410,6 +449,7 @@ public class BookServiceImpl implements BookService {
         ChapterFiles.deleteQuietly(storageService, oldPath);
     }
 
+    /** Admin (dashboard): sách bán chạy trong kỳ (7/30/90/365 ngày gần nhất hoặc toàn bộ). */
     @Override
     @Transactional(readOnly = true)
     public PageResponse<BookResponse> getBestsellers(BestsellerPeriod period, int page, int size) {

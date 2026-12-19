@@ -24,16 +24,17 @@ public class AdminServiceImpl extends AbstractUserServiceImpl implements AdminSe
         this.adminRepository = adminRepository;
     }
 
+    /** Đăng nhập admin: chỉ tài khoản có trong bảng admin mới đăng nhập được; sai email hay sai mật khẩu đều báo chung một lỗi. */
     @Override
     public LoginResponse login(LoginRequest req) {
-        // 1. Query user by email from database
+        // 1. Tìm admin theo email
         Admin user = adminRepository.findByEmail(req.getEmail())
             .orElseThrow(() -> new BusinessException(BusinessError.LOGIN_FAIL));
-        // 2. Compare password using PasswordEncoder
+        // 2. So khớp mật khẩu với bản đã băm bằng PasswordEncoder
         if (!passwordEncoder.matches(req.getPassword(), user.getPassword())) {
             throw new BusinessException(BusinessError.LOGIN_FAIL);
         }
-        // 3. Generate token on success
+        // 3. Đúng thì sinh token (mang quyền ADMIN) trả về cho client
         String token = tokenProvider.generateToken(user);
         return LoginResponse.builder().accessToken(token).build();
     }

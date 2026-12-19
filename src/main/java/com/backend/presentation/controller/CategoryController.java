@@ -30,6 +30,7 @@ public class CategoryController {
                 .build());
     }
 
+//    tìm thể loại có phân trang cho trang quản lý thể loại
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<PageResponse<CategoryResponse>>> searchCategories(
@@ -51,6 +52,7 @@ public class CategoryController {
                 .build());
     }
 
+//    tạo thể loại (tên không được trùng)
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(@Valid @RequestBody CategoryRequest request) {
@@ -59,6 +61,7 @@ public class CategoryController {
                 .build());
     }
 
+//    cập nhật thể loại
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{categoryId}")
     public ResponseEntity<ApiResponse<CategoryResponse>> updateCategory(
@@ -69,6 +72,7 @@ public class CategoryController {
                 .build());
     }
 
+//    xóa thể loại (không cho xóa khi còn sách thuộc thể loại)
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{categoryId}")
     public ResponseEntity<ApiResponse<Void>> deleteCategory(@PathVariable Long categoryId) {

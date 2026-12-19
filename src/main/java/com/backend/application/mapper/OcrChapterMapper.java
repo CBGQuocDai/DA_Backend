@@ -38,13 +38,19 @@ public class OcrChapterMapper {
     /** Trạng thái của một lần chuyển: chương đang dựng và vị trí trong trang hiện tại. */
     private static final class Conversion {
 
+        /** Nội dung của chương đang dựng; được xóa sau mỗi lần chốt chương. */
         private final ChapterContentBuilder body;
         private final Map<OcrBlock.Image, String> imagePaths;
         private final List<Chapter> chapters = new ArrayList<>();
+        /** Các heading liên tiếp ở đầu trang, sẽ ghép thành tiêu đề của chương kế tiếp. */
         private final List<String> titleParts = new ArrayList<>();
+        /** Trang đang xử lý (tính từ 1); 0 khi chưa nhận block nào. */
         private int currentPage;
+        /** Trang hiện tại đã có đoạn văn thân bài: heading xuất hiện sau đó chỉ là tiêu đề mục, không mở chương mới. */
         private boolean pageHasBody;
+        /** Trang hiện tại đã mở chương mới (gặp heading đầu trang). */
         private boolean pageHasHeading;
+        /** Đã chèn ngắt trang cho trang hiện tại (gặp footer), tránh chèn hai lần. */
         private boolean pageBroken;
 
         private Conversion(ChapterContentBuilder body, Map<OcrBlock.Image, String> imagePaths) {
@@ -52,6 +58,7 @@ public class OcrChapterMapper {
             this.imagePaths = imagePaths;
         }
 
+        /** Xử lý một block theo thứ tự đọc; sang trang mới thì chốt trang cũ và đặt lại trạng thái trang. */
         private void accept(OcrBlock block) {
             if (block.page() > currentPage) {
                 closePage();
@@ -63,6 +70,7 @@ public class OcrChapterMapper {
             switch (block) {
                 // Tệp đính kèm nằm giữa các heading của trang tiêu đề không kết thúc tiêu đề
                 case OcrBlock.Image image -> {
+                    // Chỉ chèn ảnh đã upload thành công (ảnh định dạng không hỗ trợ không có trong map)
                     String path = imagePaths.get(image);
                     if (path != null) {
                         body.image(path, image.description());
@@ -73,11 +81,16 @@ public class OcrChapterMapper {
             }
         }
 
+        /**
+         * Heading đứng trước mọi đoạn văn của trang: heading đầu tiên chốt chương trước và mở chương mới,
+         * các heading tiếp theo ghép vào tiêu đề. Heading nằm sau đoạn văn được coi như đoạn văn thường.
+         */
         private void acceptText(OcrBlock.Text text) {
             switch (text.kind()) {
                 // Đầu trang lặp lại ở mọi trang, không phải nội dung
                 case HEADER -> {
                 }
+                // Chân trang: không lấy nội dung, chỉ dùng làm dấu hiệu kết thúc trang để chèn ngắt trang
                 case FOOTER -> {
                     if (!pageBroken) {
                         breakPage();
@@ -102,6 +115,7 @@ public class OcrChapterMapper {
             }
         }
 
+        /** Chốt trang cuối và chương cuối cùng (kể cả khi chương đó không có tiêu đề). */
         private List<Chapter> finish() {
             closePage();
             addChapter(true);
@@ -115,11 +129,17 @@ public class OcrChapterMapper {
             }
         }
 
+        /** Dòng trống rồi dấu ngắt trang, để editor và PDF giữ đúng ranh giới trang của sách gốc. */
         private void breakPage() {
             body.paragraph("");
             body.pageBreak();
         }
 
+        /**
+         * Chốt nội dung đang dựng thành một chương với tiêu đề từ {@link #titleParts}.
+         *
+         * @param last true khi chốt chương cuối lúc kết thúc sách; false khi chốt vì gặp heading mở chương mới
+         */
         private void addChapter(boolean last) {
             if (!body.hasText() && !last) {
                 // Tệp đính kèm không có văn bản đi cùng (hoa văn ở trang tiêu đề) được đưa sang đầu chương kế tiếp
@@ -129,11 +149,13 @@ public class OcrChapterMapper {
                 return;
             }
             boolean isEmpty = !body.hasText() && !body.hasAttachment();
+            // Cuối sách không còn gì để chốt
             if (isEmpty && titleParts.isEmpty()) {
                 body.clear();
                 return;
             }
 
+            // Nhiều heading của trang tiêu đề (vd. "Chương 1", "Khởi đầu") nối bằng " - ", cắt theo độ dài cột DB
             String title = titleParts.isEmpty() ? DEFAULT_TITLE : String.join(" - ", titleParts);
             if (title.length() > MAX_TITLE_LENGTH) {
                 title = title.substring(0, MAX_TITLE_LENGTH);
@@ -142,6 +164,7 @@ public class OcrChapterMapper {
                 // Chương chỉ có tiêu đề vẫn cần nội dung để tạo audio
                 body.paragraph(title);
             }
+            // Chương mới mặc định tốc độ đọc 1x, thứ tự nối tiếp; bookId do bên gọi gắn
             chapters.add(Chapter.builder()
                     .title(title)
                     .readingSpeed(1D)

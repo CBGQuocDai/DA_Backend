@@ -25,6 +25,7 @@ public class BookController {
 
     private final BookService bookService;
 
+    //    endpoint admin: danh sách sách mọi trạng thái, lọc theo tên/thể loại/tác giả/trạng thái
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
     public ResponseEntity<PageResponse<BookResponse>> getListBooks(
@@ -51,6 +52,7 @@ public class BookController {
             .build());
     }
 
+    //    endpoint admin: chi tiết sách kèm danh sách chương để biên tập
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/{bookId}")
     public ResponseEntity<ApiResponse<BookResponse>> getBookById(@PathVariable Long bookId) {
@@ -59,6 +61,7 @@ public class BookController {
             .build());
     }
 
+    //    endpoint admin: tạo sách từ file PDF đã upload; trả về ngay với trạng thái PROCESSING, OCR chạy nền
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<ApiResponse<BookResponse>> createBook(
@@ -70,6 +73,7 @@ public class BookController {
         );
     }
 
+    //    endpoint admin: sửa thông tin sách; đổi file PDF sẽ xóa chương cũ và OCR lại
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{bookId}")
     public ResponseEntity<ApiResponse<BookResponse>> updateBook(
@@ -81,6 +85,7 @@ public class BookController {
             .build());
     }
 
+    //    endpoint admin: xuất bản sách (mọi chương phải có nội dung và audio)
     @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{bookId}/publish")
     public ResponseEntity<Void> publishBook(@PathVariable Long bookId) {
@@ -88,6 +93,7 @@ public class BookController {
         return ResponseEntity.ok().build();
     }
 
+    //    endpoint admin: gỡ sách khỏi cửa hàng
     @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{bookId}/unpublish")
     public ResponseEntity<Void> unpublishBook(@PathVariable Long bookId) {
@@ -95,6 +101,7 @@ public class BookController {
         return ResponseEntity.ok().build();
     }
 
+    //    endpoint admin: xóa sách (không cho xóa khi đang OCR hoặc đã có giao dịch)
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{bookId}")
     public ResponseEntity<Void> deleteBook(@PathVariable Long bookId) {

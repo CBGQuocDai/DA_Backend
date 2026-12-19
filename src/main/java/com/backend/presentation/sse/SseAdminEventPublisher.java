@@ -43,6 +43,7 @@ public class SseAdminEventPublisher implements AdminEventPublisher {
         return register(new SseEmitter(0L));
     }
 
+    /** Đăng ký emitter: tự gỡ khỏi danh sách khi kết nối đóng, hết hạn hoặc lỗi. */
     SseEmitter register(SseEmitter emitter) {
         emitter.onCompletion(() -> emitters.remove(emitter));
         emitter.onTimeout(() -> emitters.remove(emitter));
@@ -55,12 +56,14 @@ public class SseAdminEventPublisher implements AdminEventPublisher {
         return emitters.size();
     }
 
+    /** Event {@code book-status}: OCR sách kết thúc (UNPUBLISHED hoặc FAILED). */
     @Override
     public void bookStatusChanged(Long bookId, BookStatus status) {
         BookStatusPayload payload = new BookStatusPayload(bookId, status);
         broadcast(() -> SseEmitter.event().name(BOOK_STATUS_EVENT).data(payload, MediaType.APPLICATION_JSON));
     }
 
+    /** Event {@code chapter-status}: gen audio chương kết thúc, kèm URL và thời lượng audio nếu thành công. */
     @Override
     public void chapterStatusChanged(Long bookId, Long chapterId, ChapterStatus status, String audioUrl,
                                      Integer duration) {

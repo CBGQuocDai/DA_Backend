@@ -31,6 +31,7 @@ public class ChapterController {
 
     private final ChapterService chapterService;
 
+    /** Admin upload file audio có sẵn cho chương (thay cho gen bằng TTS). */
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{chapterId}/audio")
     public ResponseEntity<ApiResponse<Void>> uploadAudio(
@@ -40,6 +41,7 @@ public class ChapterController {
         return ResponseEntity.ok(ApiResponse.<Void>builder().build());
     }
 
+    /** Admin: danh sách chương của sách, kèm nội dung để biên tập. */
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
     public ResponseEntity<ApiResponse<List<ChapterResponse>>> getChapters(
@@ -49,6 +51,7 @@ public class ChapterController {
             .build());
     }
 
+    /** Admin thêm chương mới (chỉ có tiêu đề) tại vị trí chỉ định. */
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<ApiResponse<ChapterResponse>> createChapter(
@@ -59,11 +62,13 @@ public class ChapterController {
             .build());
     }
 
+    /** Admin yêu cầu gen audio cho chương bằng TTS; xử lý bất đồng bộ, kết quả báo qua SSE /admin/events. */
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/{chapterId}/audio")
     public ResponseEntity<ApiResponse<?>> generateAudio(
         @PathVariable Long bookId, @PathVariable Long chapterId,
         @Validated @RequestBody ChapterGenerateAudioRequest req) {
+        // id trên đường dẫn và trong body phải khớp nhau
         if (!bookId.equals(req.getBookId()) || !chapterId.equals(req.getChapterId())) {
             throw new BusinessException(
                 BusinessError.VALIDATION_FAILED);
@@ -72,6 +77,7 @@ public class ChapterController {
         return ResponseEntity.ok(ApiResponse.builder().build());
     }
 
+    /** Admin sửa nội dung, tiêu đề hoặc vị trí của chương (chỉ các trường được gửi lên). */
     @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{chapterId}")
     public ResponseEntity<ApiResponse<?>> update(
@@ -82,6 +88,7 @@ public class ChapterController {
         return ResponseEntity.ok(ApiResponse.builder().build());
     }
 
+    /** Admin gộp các chương liền kề thành một (sửa chỗ OCR chia chương sai). */
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/merge")
     public ResponseEntity<ApiResponse<ChapterResponse>> mergeChapters(
@@ -124,6 +131,7 @@ public class ChapterController {
             .body(ApiResponse.<String>builder().data(content).build());
     }
 
+    /** Admin xóa chương; các chương phía sau được dồn thứ tự lên. */
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{chapterId}")
     public ResponseEntity<Void> deleteChapter(

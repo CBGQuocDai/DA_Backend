@@ -29,6 +29,11 @@ public class FileManagementServiceImpl implements FileManagementService {
     private final StorageService storageService;
     private final FileDetector fileDetector;
 
+    /**
+     * Bước 1 của upload: kiểm tra đuôi file và dung lượng khai báo, rồi cấp URL ký (hết hạn sau 15 phút)
+     * để frontend PUT file thẳng lên storage vào thư mục tmp/. Content type và dung lượng tối đa
+     * được gắn vào chữ ký nên client không upload được file khác loại hay lớn hơn.
+     */
     @Override
     public UploadUrlResponse createUploadUrl(UploadUrlRequest request) {
         UploadType type = request.getType();
@@ -51,6 +56,11 @@ public class FileManagementServiceImpl implements FileManagementService {
                 .build();
     }
 
+    /**
+     * Bước 2 của upload, gọi khi lưu sách/giọng/tác giả: file phải nằm đúng thư mục tmp/ của loại,
+     * đã tồn tại, không quá dung lượng, và định dạng thật (nhận dạng từ nội dung) khớp với đuôi file.
+     * File không hợp lệ bị xóa ngay.
+     */
     @Override
     public void verifyUpload(String tempPath, UploadType type) {
         if (!tempPath.startsWith(UploadType.TEMP_PREFIX + type.getPathPrefix())) {
@@ -68,6 +78,7 @@ public class FileManagementServiceImpl implements FileManagementService {
         }
     }
 
+    /** Bước 3 của upload: chuyển file khỏi tmp/ (bỏ tiền tố tmp/) để lifecycle rule của bucket không dọn mất. */
     @Override
     public void moveToPermanent(String tempPath, UploadType type) {
         storageService.move(tempPath, type.permanentPath(tempPath));

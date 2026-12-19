@@ -1502,7 +1502,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/books?page=0",
+                  "raw": "{{baseUrl}}/books?page=0&size=10",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -1513,6 +1513,11 @@
                     {
                       "key": "page",
                       "value": "0",
+                      "disabled": false
+                    },
+                    {
+                      "key": "size",
+                      "value": "10",
                       "disabled": false
                     },
                     {
@@ -1537,7 +1542,7 @@
                     }
                   ]
                 },
-                "description": "Mọi trạng thái. `status`: PROCESSING | UNPUBLISHED | PUBLISHED | FAILED. `page` bắt buộc."
+                "description": "Mọi trạng thái. `status`: PROCESSING | UNPUBLISHED | PUBLISHED | FAILED. `page` (bắt đầu từ 0) và `size` bắt buộc. Response không bọc `{code, data}`: trả thẳng `{content, page, pageSize, total, totalPage}`."
               }
             },
             {

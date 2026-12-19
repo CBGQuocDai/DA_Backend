@@ -24,6 +24,7 @@ public class ChapterDocument implements ChapterContentBuilder {
 
     private final List<ObjectNode> blocks = new ArrayList<>();
 
+    /** Đoạn văn; chuỗi rỗng tạo dòng trống (dùng trước dấu ngắt trang). */
     @Override
     public void paragraph(String text) {
         ObjectNode block = block("paragraph");
@@ -32,16 +33,19 @@ public class ChapterDocument implements ChapterContentBuilder {
         }
     }
 
+    /** Dấu ngắt trang, giữ ranh giới trang của sách gốc khi OCR. */
     @Override
     public void pageBreak() {
         block("pageBreak");
     }
 
+    /** Ảnh tham chiếu theo đường dẫn storage; {@code description} là mô tả do OCR sinh, không hiển thị cho người đọc nhưng được đưa vào ngữ cảnh hỏi đáp AI. */
     @Override
     public void image(String path, String description) {
         block("image").putObject("attrs").put("path", path).put("description", description);
     }
 
+    /** Bảng: các hàng được lưu thành mảng 2 chiều, {@code headerRows} hàng đầu là header. */
     @Override
     public void table(List<List<String>> rows, int headerRows, String description) {
         ObjectNode attrs = block("table").putObject("attrs");

@@ -32,12 +32,14 @@ public class CategoryServiceImpl implements CategoryService {
         return categoryRepository.findAll().stream().map(responseMapper::toCategoryResponse).toList();
     }
 
+    /** Admin: tìm thể loại theo từ khóa, có phân trang. */
     @Override
     public PageResponse<CategoryResponse> searchCategories(String keyword, int page, int size) {
         return responseMapper.toPageResponse(
                 categoryRepository.search(keyword, page, size), responseMapper::toCategoryResponse);
     }
 
+    /** Admin tạo thể loại; tên thể loại không được trùng. */
     @Override
     @Transactional
     public CategoryResponse createCategory(CategoryRequest req) {
@@ -49,6 +51,7 @@ public class CategoryServiceImpl implements CategoryService {
         return responseMapper.toCategoryResponse(categoryRepository.save(category));
     }
 
+    /** Admin sửa thể loại; tên mới không được trùng với thể loại khác (bỏ qua chính nó). */
     @Override
     @Transactional
     public CategoryResponse updateCategory(Long categoryId, CategoryRequest req) {
@@ -61,6 +64,7 @@ public class CategoryServiceImpl implements CategoryService {
         return responseMapper.toCategoryResponse(categoryRepository.update(category));
     }
 
+    /** Admin xóa thể loại; không cho xóa khi thể loại còn gắn với sách nào. */
     @Override
     @Transactional
     public void deleteCategory(Long categoryId) {
@@ -78,6 +82,7 @@ public class CategoryServiceImpl implements CategoryService {
         category.setDescription(description == null || description.isBlank() ? null : description.trim());
     }
 
+    /** Admin (dashboard): thể loại bán chạy nhất trong kỳ. */
     @Override
     @Transactional(readOnly = true)
     public List<CategoryResponse> getBestsellers(BestsellerPeriod period) {

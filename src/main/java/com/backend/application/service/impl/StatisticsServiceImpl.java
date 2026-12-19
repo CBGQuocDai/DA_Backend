@@ -44,17 +44,20 @@ public class StatisticsServiceImpl implements StatisticsService {
     private final ReviewRepository reviewRepository;
     private final BookRepository bookRepository;
 
+    /** Admin dashboard: doanh thu và lượt mua theo từng tháng trong {@code months} tháng gần nhất, cùng các chỉ số tổng quan. */
     @Override
     public StatisticsResponse getStatistics(int months, ZoneOffset offset) {
-        // Giờ lấy theo đồng hồ server, client chỉ quyết định độ lệch, nên máy client chỉnh sai giờ cũng không làm lệch tháng
+        // Giờ lấy theo đồng hồ server
         return build(Math.clamp(months, 1, MAX_MONTHS), YearMonth.from(Instant.now().atOffset(offset)), offset);
     }
 
+    /** Admin dashboard: tổng lượt mua trong kỳ và kỳ liền trước để hiển thị mức tăng/giảm. */
     @Override
     public PurchaseTrendResponse getPurchaseTrend(BestsellerPeriod period) {
         return purchaseTrend(period, Instant.now());
     }
 
+    /** Dựng số liệu thống kê với tháng hiện tại {@code current} truyền vào (không tự đọc đồng hồ). */
     StatisticsResponse build(int months, YearMonth current, ZoneOffset offset) {
         // Reach back to last month even for a 1-month chart, so this month always has something to compare with
         YearMonth first = current.minusMonths(Math.max(months, 2) - 1L);
@@ -64,6 +67,7 @@ public class StatisticsServiceImpl implements StatisticsService {
         Function<YearMonth, MonthlyTotal> paidIn = month -> paid.getOrDefault(month, new MonthlyTotal(month, 0, BigDecimal.ZERO));
 
         List<MonthPoint> points = new ArrayList<>(months);
+        // Một điểm cho mỗi tháng, kể cả tháng không có giao dịch (giá trị 0) để biểu đồ liền mạch
         for (YearMonth month = current.minusMonths(months - 1L); !month.isAfter(current); month = month.plusMonths(1)) {
             points.add(MonthPoint.builder()
                     .month(month.toString())
@@ -85,6 +89,7 @@ public class StatisticsServiceImpl implements StatisticsService {
                 .averageRating(reviews.getAverageRating())
                 .build();
 
+        // Số sách theo từng trạng thái (đang OCR, chưa xuất bản, đã xuất bản, lỗi); chỉ cần tổng nên lấy trang 1 phần tử
         Map<BookStatus, Long> bookStatus = new EnumMap<>(BookStatus.class);
         for (BookStatus status : BookStatus.values()) {
             long total = bookRepository.findAllWithStats(null, null, null, status, 0, 1).getTotal();

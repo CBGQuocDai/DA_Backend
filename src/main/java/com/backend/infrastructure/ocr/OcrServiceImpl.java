@@ -24,12 +24,20 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Nhận dạng PDF bằng Document AI (layout parser), chia file thành từng đoạn để không vượt giới hạn số trang. */
+/**
+ * Nhận dạng PDF bằng Document AI (layout parser), chia file thành từng đoạn để không vượt giới hạn số trang.
+ * <p>
+ * Luồng xử lý: tách PDF thành các đoạn tối đa 30 trang -> gửi từng đoạn lên Document AI
+ * -> duyệt cây block layout trả về (văn bản, danh sách, ảnh, bảng) -> trải phẳng thành danh sách
+ * {@link OcrBlock} theo thứ tự đọc, với số trang tính trên toàn bộ file.
+ */
 @Slf4j
 @Service
 public class OcrServiceImpl implements OcrService {
 
+    /** Số trang tối đa của một request; layout parser giới hạn số trang mỗi lần xử lý đồng bộ. */
     private static final int MAX_PAGES_PER_CHUNK = 30;
+    /** Document AI đặt loại tiêu đề dạng "heading-1", "heading-2"...; mọi cấp đều coi là HEADING. */
     private static final String HEADING_PREFIX = "heading-";
     // Ảnh được trả về trong response và, cũng như bảng, kèm mô tả do LLM viết
     private static final ProcessOptions PROCESS_OPTIONS = ProcessOptions.newBuilder()
@@ -50,6 +58,7 @@ public class OcrServiceImpl implements OcrService {
 
     private DocumentProcessorServiceClient client;
 
+    /** Tạo client Document AI một lần khi khởi động, trỏ tới endpoint theo region của processor. */
     @PostConstruct
     public void init() {
         String endpoint = String.format("%s-documentai.googleapis.com:443", location);
@@ -65,13 +74,19 @@ public class OcrServiceImpl implements OcrService {
         }
     }
 
+    /** Tên đầy đủ của processor Document AI dùng trong request. */
     private String getProcessorName() {
         return String.format("projects/%s/locations/%s/processors/%s", projectId, location, processorId);
     }
 
+    /**
+     * Nhận dạng toàn bộ file PDF. Các đoạn được xử lý tuần tự để giữ đúng thứ tự đọc;
+     * một đoạn lỗi sẽ làm hỏng cả lần OCR (bên gọi chuyển sách sang FAILED).
+     */
     @Override
     public List<OcrBlock> recognize(byte[] pdf) {
         List<OcrBlock> blocks = new ArrayList<>();
+        // Mở PDF gốc bằng PDFBox để đếm trang và cắt ra các đoạn nhỏ
         try (PDDocument fullDocument = Loader.loadPDF(pdf)) {
             int totalPages = fullDocument.getNumberOfPages();
             log.info("Processing PDF with {} pages, chunk size: {}", totalPages, MAX_PAGES_PER_CHUNK);
@@ -92,6 +107,7 @@ public class OcrServiceImpl implements OcrService {
         return blocks;
     }
 
+    /** Gửi các trang [startPage, endPage) lên Document AI (đồng bộ) và trả về tài liệu đã phân tích layout. */
     private Document processChunk(PDDocument source, int startPage, int endPage) throws IOException {
         RawDocument rawDocument = RawDocument.newBuilder()
                 .setMimeType("application/pdf")
@@ -105,6 +121,7 @@ public class OcrServiceImpl implements OcrService {
         return client.processDocument(request).getDocument();
     }
 
+    /** Tạo một file PDF mới chỉ chứa các trang [startPage, endPage) của file gốc. */
     private byte[] createChunkPdf(PDDocument source, int startPage, int endPage) throws IOException {
         try (PDDocument chunkDoc = new PDDocument()) {
             for (int i = startPage; i < endPage; i++) {
@@ -117,28 +134,37 @@ public class OcrServiceImpl implements OcrService {
         }
     }
 
+    /**
+     * Duyệt đệ quy cây block layout (duyệt trước - cha trước con) và trải phẳng thành {@code out}
+     * theo đúng thứ tự đọc.
+     */
     private static void collectBlocks(DocumentLayoutBlock block, Document document, int pageOffset,
                                       List<OcrBlock> out) {
         int page = pageOffset + block.getPageSpan().getPageStart();
         if (block.hasTextBlock()) {
+            // Văn bản: thêm chính block rồi tới các block con (vd. heading chứa các đoạn bên dưới nó)
             String type = block.getTextBlock().getType().toLowerCase();
             out.add(new OcrBlock.Text(page, kindOf(type), block.getTextBlock().getText().trim()));
             block.getTextBlock().getBlocksList()
                     .forEach(child -> collectBlocks(child, document, pageOffset, out));
         } else if (block.hasListBlock()) {
+            // Danh sách: mỗi mục là các block con, xử lý như văn bản thường
             block.getListBlock().getListEntriesList().forEach(entry -> entry.getBlocksList()
                     .forEach(child -> collectBlocks(child, document, pageOffset, out)));
         } else if (block.hasImageBlock()) {
+            // Ảnh: lấy nội dung nhị phân để bên gọi upload lên storage
             LayoutImageBlock image = block.getImageBlock();
             OcrBlock.Image result = toImage(page, image, document);
             if (result != null) {
                 out.add(result);
             }
         } else if (block.hasTableBlock()) {
+            // Bảng: gộp hàng header và hàng thân thành một danh sách, mỗi ô là chuỗi văn bản
             LayoutTableBlock table = block.getTableBlock();
             List<List<String>> rows = Stream.concat(table.getHeaderRowsList().stream(), table.getBodyRowsList().stream())
                     .map(OcrServiceImpl::cellTexts)
                     .toList();
+            // Bỏ bảng rỗng hoàn toàn (thường là khung kẻ trang trí bị nhận nhầm)
             if (rows.stream().flatMap(List::stream).anyMatch(cell -> !cell.isEmpty())) {
                 out.add(new OcrBlock.Table(page, rows, table.getHeaderRowsCount(),
                         table.getAnnotations().getDescription().trim()));
@@ -146,6 +172,7 @@ public class OcrServiceImpl implements OcrService {
         }
     }
 
+    /** Quy đổi loại block văn bản của Document AI sang {@link TextKind}; loại khác (paragraph...) là BODY. */
     private static TextKind kindOf(String type) {
         if (type.startsWith(HEADING_PREFIX)) {
             return TextKind.HEADING;
@@ -161,6 +188,7 @@ public class OcrServiceImpl implements OcrService {
     private static OcrBlock.Image toImage(int page, LayoutImageBlock image, Document document) {
         byte[] content = null;
         String mimeType = image.getMimeType();
+        // Document AI trả ảnh theo một trong hai cách: tham chiếu tới blob asset của tài liệu, hoặc data URI nhúng sẵn
         if (image.hasBlobAssetId()) {
             Document.BlobAsset asset = document.getBlobAssetsList().stream()
                     .filter(candidate -> candidate.getAssetId().equals(image.getBlobAssetId()))
@@ -189,6 +217,7 @@ public class OcrServiceImpl implements OcrService {
         return new OcrBlock.Image(page, content, mimeType, image.getAnnotations().getDescription().trim());
     }
 
+    /** Văn bản của từng ô trong một hàng bảng; ô có nhiều đoạn được nối bằng dấu cách. */
     private static List<String> cellTexts(LayoutTableRow row) {
         return row.getCellsList().stream()
                 .map(cell -> cell.getBlocksList().stream()

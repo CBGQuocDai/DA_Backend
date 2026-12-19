@@ -25,6 +25,7 @@ public abstract class AbstractUserServiceImpl implements UserService {
         this.tokenProvider = tokenProvider;
     }
 
+    /** Đăng xuất: thu hồi token hiện tại để không dùng lại được dù chưa hết hạn. */
     @Override
     public void logout(String token) {
         if (token != null) {
@@ -32,6 +33,7 @@ public abstract class AbstractUserServiceImpl implements UserService {
         }
     }
 
+    /** Đổi mật khẩu: phải nhập đúng mật khẩu cũ và mật khẩu mới phải khác mật khẩu cũ. */
     @Override
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
