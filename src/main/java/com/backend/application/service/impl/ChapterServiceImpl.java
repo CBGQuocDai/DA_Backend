@@ -173,7 +173,7 @@ public class ChapterServiceImpl implements ChapterService {
                 .filter(candidate -> Objects.equals(candidate.getBookId(), req.getBookId())).orElseThrow(
                 () -> new BusinessException(BusinessError.CHAPTER_NOT_FOUND)
         );
-        // Văn bản TTS đọc: ảnh/bảng được thay bằng câu trỏ tới tệp đính kèm, bỏ dấu ngắt trang
+        // Văn bản TTS đọc: ảnh/bảng được thay bằng caption (chưa có thì câu trỏ tới tệp đính kèm), bỏ dấu ngắt trang
         String content = chapterContentService.text(chapter.getContent());
         if (content.isBlank()) {
             throw new BusinessException(BusinessError.CHAPTER_TEXT_EMPTY);

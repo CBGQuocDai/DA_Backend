@@ -14,6 +14,13 @@ public interface ChapterContentBuilder {
 
     void table(List<List<String>> rows, int headerRows, String description);
 
+    /**
+     * Gắn chú thích cho khối ngay trước đó nếu nó là ảnh/bảng chưa có chú thích.
+     *
+     * @return false nếu khối cuối không phải ảnh/bảng hoặc đã có chú thích (không thay đổi gì)
+     */
+    boolean captionLast(String caption);
+
     /** Có nội dung nào khác ngoài tệp đính kèm và dòng trống hay không. */
     boolean hasText();
 

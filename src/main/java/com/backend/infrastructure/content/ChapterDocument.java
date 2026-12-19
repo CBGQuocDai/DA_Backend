@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Tài liệu biên tập của một chương, dựng dần từng block. Ảnh và bảng là tệp đính kèm: tài liệu
- * giữ lại chúng, còn văn bản TTS đọc chỉ có một dòng trỏ tới chúng.
+ * giữ lại chúng, còn văn bản TTS đọc chỉ có caption của chúng (chưa có caption thì một dòng trỏ tới tệp đính kèm).
  */
 public class ChapterDocument implements ChapterContentBuilder {
 
@@ -54,6 +54,20 @@ public class ChapterDocument implements ChapterContentBuilder {
         attrs.put("headerRows", headerRows).put("description", description);
     }
 
+    /** Ghi {@code caption} vào attrs của ảnh/bảng cuối cùng; editor và PDF ưu tiên caption hơn description. */
+    @Override
+    public boolean captionLast(String caption) {
+        if (blocks.isEmpty()) {
+            return false;
+        }
+        ObjectNode last = blocks.get(blocks.size() - 1);
+        if (!isAttachment(last) || !last.path("attrs").path("caption").asString("").isEmpty()) {
+            return false;
+        }
+        ((ObjectNode) last.path("attrs")).put("caption", caption);
+        return true;
+    }
+
     @Override
     public boolean hasText() {
         return blocks.stream().anyMatch(block -> !isAttachment(block) && !lineOf(block).isEmpty());
@@ -77,12 +91,12 @@ public class ChapterDocument implements ChapterContentBuilder {
         return JSON.writeValueAsString(doc);
     }
 
-    /** Dòng văn bản ứng với một block, null nếu không nhận ra loại block. */
+    /** Dòng văn bản ứng với một block, null nếu không nhận ra loại block. Ảnh/bảng đọc caption, chưa có caption thì dùng câu mặc định. */
     public static String lineOf(JsonNode block) {
         return switch (block.path("type").asString("")) {
             case "pageBreak" -> PAGE_BREAK_LINE;
-            case "image" -> IMAGE_TEXT;
-            case "table" -> TABLE_TEXT;
+            case "image" -> captionOr(block, IMAGE_TEXT);
+            case "table" -> captionOr(block, TABLE_TEXT);
             case "paragraph" -> {
                 StringBuilder line = new StringBuilder();
                 block.path("content").forEach(child -> line.append(child.path("text").asString("")));
@@ -90,6 +104,11 @@ public class ChapterDocument implements ChapterContentBuilder {
             }
             default -> null;
         };
+    }
+
+    private static String captionOr(JsonNode block, String fallback) {
+        String caption = block.path("attrs").path("caption").asString("").strip();
+        return caption.isEmpty() ? fallback : caption;
     }
 
     private static boolean isAttachment(JsonNode block) {

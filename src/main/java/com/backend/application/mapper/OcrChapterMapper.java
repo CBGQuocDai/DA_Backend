@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Chuyển các block OCR của một cuốn sách thành chương. Trang mở đầu bằng heading là trang tiêu đề của
@@ -22,6 +23,13 @@ public class OcrChapterMapper {
     /** Tiêu đề của phần nội dung đứng trước heading đầu tiên. */
     public static final String DEFAULT_TITLE = "Mở đầu";
     private static final int MAX_TITLE_LENGTH = 255;
+    /** Dòng bắt đầu bằng "Hình 1", "Bảng 2.3", "Figure 4"... và đủ ngắn thì được coi là chú thích của ảnh/bảng. */
+    private static final Pattern CAPTION = Pattern.compile(
+            "^(hình|ảnh|biểu đồ|sơ đồ|bảng|figure|fig\\.|table|chart)\\s*\\d+.*",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern TABLE_CAPTION = Pattern.compile("^(bảng|table)\\b.*",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final int MAX_CAPTION_LENGTH = 300;
 
     private final ChapterContentService chapterContentService;
 
@@ -52,6 +60,8 @@ public class OcrChapterMapper {
         private boolean pageHasHeading;
         /** Đã chèn ngắt trang cho trang hiện tại (gặp footer), tránh chèn hai lần. */
         private boolean pageBroken;
+        /** Chú thích đứng trước ảnh/bảng (thường là "Bảng ..."), chờ block kế tiếp để biết có gắn được không. */
+        private String pendingCaption;
 
         private Conversion(ChapterContentBuilder body, Map<OcrBlock.Image, String> imagePaths) {
             this.body = body;
@@ -60,6 +70,10 @@ public class OcrChapterMapper {
 
         /** Xử lý một block theo thứ tự đọc; sang trang mới thì chốt trang cũ và đặt lại trạng thái trang. */
         private void accept(OcrBlock block) {
+            // Chú thích chờ chỉ gắn được cho ảnh/bảng liền sau và cùng trang
+            if (pendingCaption != null && (block.page() > currentPage || block instanceof OcrBlock.Text)) {
+                flushPendingCaption();
+            }
             if (block.page() > currentPage) {
                 closePage();
                 currentPage = block.page();
@@ -74,9 +88,15 @@ public class OcrChapterMapper {
                     String path = imagePaths.get(image);
                     if (path != null) {
                         body.image(path, image.description());
+                        attachPendingCaption();
+                    } else {
+                        flushPendingCaption();
                     }
                 }
-                case OcrBlock.Table table -> body.table(table.rows(), table.headerRows(), table.description());
+                case OcrBlock.Table table -> {
+                    body.table(table.rows(), table.headerRows(), table.description());
+                    attachPendingCaption();
+                }
                 case OcrBlock.Text text -> acceptText(text);
             }
         }
@@ -101,7 +121,9 @@ public class OcrChapterMapper {
                     if (text.text().isEmpty()) {
                         return;
                     }
-                    if (text.kind() == OcrBlock.TextKind.HEADING && !pageHasBody) {
+                    if (text.kind() == OcrBlock.TextKind.BODY && isCaption(text.text())) {
+                        acceptCaption(text.text());
+                    } else if (text.kind() == OcrBlock.TextKind.HEADING && !pageHasBody) {
                         if (!pageHasHeading) {
                             addChapter(false);
                             pageHasHeading = true;
@@ -115,8 +137,40 @@ public class OcrChapterMapper {
             }
         }
 
+        private static boolean isCaption(String text) {
+            return text.length() <= MAX_CAPTION_LENGTH && CAPTION.matcher(text).matches();
+        }
+
+        /**
+         * Chú thích "Hình/Ảnh/..." thường nằm dưới ảnh nên gắn vào ảnh/bảng vừa thêm nếu chưa có chú thích;
+         * chú thích "Bảng ..." thường nằm trên bảng nên chờ block kế tiếp. Không gắn được thì thành đoạn văn thường.
+         */
+        private void acceptCaption(String text) {
+            if (!TABLE_CAPTION.matcher(text).matches() && body.captionLast(text)) {
+                return;
+            }
+            pendingCaption = text;
+        }
+
+        private void attachPendingCaption() {
+            if (pendingCaption != null) {
+                body.captionLast(pendingCaption);
+                pendingCaption = null;
+            }
+        }
+
+        /** Chú thích không đi kèm ảnh/bảng nào thì trở lại thành đoạn văn thường. */
+        private void flushPendingCaption() {
+            if (pendingCaption != null) {
+                pageHasBody = true;
+                body.paragraph(pendingCaption);
+                pendingCaption = null;
+            }
+        }
+
         /** Chốt trang cuối và chương cuối cùng (kể cả khi chương đó không có tiêu đề). */
         private List<Chapter> finish() {
+            flushPendingCaption();
             closePage();
             addChapter(true);
             return chapters;
