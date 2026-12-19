@@ -107,8 +107,8 @@ public class ChapterDocument implements ChapterContentBuilder {
     }
 
     private static String captionOr(JsonNode block, String fallback) {
-        String caption = block.path("attrs").path("caption").asString("").strip();
-        return caption.isEmpty() ? fallback : caption;
+        String caption = block.path("attrs").path("caption").asString("").strip() ;
+        return caption.isEmpty() ? fallback : caption + ". Bạn có thể xem trong tệp đính kèm của chương. ";
     }
 
     private static boolean isAttachment(JsonNode block) {
