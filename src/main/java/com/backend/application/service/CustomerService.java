@@ -14,6 +14,5 @@ public interface CustomerService extends UserService {
 
     CustomerProfileResponse uploadAvatar(Long userId, String avatarPath);
 
-    RegisterResponse register(
-            RegisterRequest request);
+    RegisterResponse register(RegisterRequest request);
 }

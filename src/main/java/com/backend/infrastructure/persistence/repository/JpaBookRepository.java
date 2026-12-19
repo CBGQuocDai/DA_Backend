@@ -53,10 +53,6 @@ public interface JpaBookRepository extends JpaRepository<JpaBookEntity, Long> {
     // Sắp xếp ưu tiên sách mới nhất
     String NEWEST_FIRST = " ORDER BY b.id DESC";
 
-    // Lấy danh sách sách mới nhất 
-    @Query(RECOMMENDATION_BOOKS + NEWEST_FIRST)
-    List<BookListProjection> findNewestRecommendations(Pageable pageable);
-
     // Lấy sách mới nhất cho khách (loại trừ sách đã mua và đã thích)
     @Query(RECOMMENDATION_BOOKS + EXCLUDE_CUSTOMER_BOOKS + NEWEST_FIRST)
     List<BookListProjection> findNewestRecommendationsForCustomer(

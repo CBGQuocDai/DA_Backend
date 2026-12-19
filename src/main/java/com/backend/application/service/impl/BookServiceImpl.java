@@ -90,15 +90,6 @@ public class BookServiceImpl implements BookService {
     private final ResponseMapper responseMapper;
     private final ContentBasedScorer contentBasedScorer = new ContentBasedScorer();
 
-    // Gợi ý sách mới nhất đã xuất bản cho khách
-    @Override
-    @Transactional(readOnly = true)
-    public List<BookResponse> getRecommendations(int limit) {
-        validateRecommendationLimit(limit);
-        return bookRepository.findNewestRecommendations(limit).stream()
-                .map(responseMapper::toBookCardResponse).toList();
-    }
-
     // Gợi ý sách cá nhân hóa theo content-based; tự động bù sách mới nếu chưa đủ số lượng
     @Override
     @Transactional(readOnly = true)

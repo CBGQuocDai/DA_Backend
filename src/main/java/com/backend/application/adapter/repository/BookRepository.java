@@ -57,9 +57,6 @@ public interface BookRepository {
     /** Lấy một trang thống kê lượt mua trong kỳ và kỳ trước, sắp xếp lượt mua giảm dần; chỉ gồm sách có lượt mua trong kỳ. */
     PageResponse<BookStat> findBestsellers(BestsellerPeriod.Window window, int page, int size);
 
-    /** Gợi ý sách mới nhất  */
-    List<BookStat> findNewestRecommendations(int limit);
-
     /** Lấy đặc trưng nội dung (ID thể loại, ID tác giả) của các sách, phục vụ gợi ý content-based. */
     Map<Long, BookFeature> findFeaturesByIds(Collection<Long> bookIds);
 

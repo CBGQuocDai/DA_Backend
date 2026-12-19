@@ -239,14 +239,6 @@ public class BookRepositoryAdapter implements BookRepository {
                 .build();
     }
 
-    // Lấy danh sách sách mới nhất đã xuất bản
-    @Override
-    @Transactional(readOnly = true)
-    public List<BookStat> findNewestRecommendations(int limit) {
-        return bookStatMapper.toBookStats(jpaBookRepository.findNewestRecommendations(
-                PageRequest.of(0, limit)));
-    }
-
     // Lấy ID thể loại và ID tác giả của nhiều sách trong 2 truy vấn, phục vụ gợi ý content-based
     @Override
     @Transactional(readOnly = true)
