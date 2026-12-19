@@ -1,0 +1,2363 @@
+{
+  "info": {
+    "name": "DA Sách nói – Production API",
+    "description": "Toàn bộ REST API của backend DA đang chạy trên production.\n\n- Frontend: https://da.daidq.io.vn\n- API: https://da.daidq.io.vn/api (nginx chuyển /api sang Spring Boot; context-path /api)\n- Xác thực: `Authorization: Bearer <accessToken>` lấy từ /admin/login hoặc /customer/login\n- Response bọc trong `{ code, message, data }`; `code` 2000 là thành công\n\nCách dùng: điền tài khoản trong tab Variables → chạy request đăng nhập ở thư mục 1 → gọi các thư mục khác. Đổi `bookId`, `chapterId`... trong Variables cho đúng dữ liệu cần xem.\n\n⚠️ Đây là production: các request POST/PUT/PATCH/DELETE (đánh dấu trong mô tả) ghi dữ liệu thật.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Health",
+      "description": "Actuator health; Kubernetes probe gọi /health/liveness và /health/readiness. Không cần token.",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Liveness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/liveness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "liveness"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/readiness",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "readiness"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        }
+      ],
+      "auth": {
+        "type": "noauth"
+      }
+    },
+    {
+      "name": "1. Xác thực",
+      "description": "Đăng nhập lưu token vào biến collection `adminToken` / `customerToken`; các thư mục sau tự gắn `Authorization: Bearer ...`.\n\nĐiền `adminEmail`, `adminPassword`, `customerEmail`, `customerPassword` trong tab Variables của collection trước khi gọi.",
+      "item": [
+        {
+          "name": "Admin – Đăng nhập",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "login"
+              ],
+              "query": []
+            },
+            "description": "Lưu `data.accessToken` vào `adminToken`.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body && body.data) { pm.collectionVariables.set('adminToken', body.data.accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách hàng – Đăng nhập",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "login"
+              ],
+              "query": []
+            },
+            "description": "Lưu `data.accessToken` vào `customerToken`.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body && body.data) { pm.collectionVariables.set('customerToken', body.data.accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách hàng – Đăng ký",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/customer/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "customer",
+                "register"
+              ],
+              "query": []
+            },
+            "description": "Mật khẩu 8–100 ký tự, có chữ thường, chữ hoa và chữ số.\n\n⚠️ Ghi dữ liệu thật trên production.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test.{{$timestamp}}@example.com\",\n  \"password\": \"Abcd1234\",\n  \"fullname\": \"Khách kiểm thử\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin – Đổi mật khẩu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "change-password"
+              ],
+              "query": []
+            },
+            "description": "Dùng cho quản trị viên (`isAuthenticated()`). Mật khẩu mới 8–100 ký tự, có chữ thường, chữ hoa và chữ số.\n\n⚠️ Ghi dữ liệu thật trên production.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oldPassword\": \"{{adminPassword}}\",\n  \"newPassword\": \"MatKhauMoi1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Đăng xuất (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ],
+              "query": []
+            },
+            "description": "Cần token.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Đăng xuất (khách hàng)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ],
+              "query": []
+            },
+            "description": "Cần token.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Công khai (không cần token)",
+      "description": "Các GET được `permitAll` trong SecurityConfig: catalog, tổng quan sách, danh sách chương, nội dung chương miễn phí, thể loại, tác giả, đánh giá.",
+      "item": [
+        {
+          "name": "Catalog sách đã xuất bản",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/catalog?page=0&size=12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "catalog"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "12",
+                  "disabled": false
+                },
+                {
+                  "key": "bookName",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "categoryId",
+                  "value": "{{categoryId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "authorId",
+                  "value": "{{authorId}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Chỉ sách `PUBLISHED`. Lọc theo tên, thể loại, tác giả."
+          }
+        },
+        {
+          "name": "Tổng quan sách",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/{{bookId}}/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "{{bookId}}",
+                "overview"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Sách liên quan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/{{bookId}}/related-books?limit=8",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "{{bookId}}",
+                "related-books"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "8",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Danh sách chương (khách)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/{{bookId}}/chapters/list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "{{bookId}}",
+                "chapters",
+                "list"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Nội dung chương",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/{{bookId}}/chapters/{{chapterId}}/content",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "{{bookId}}",
+                "chapters",
+                "{{chapterId}}",
+                "content"
+              ],
+              "query": []
+            },
+            "description": "Chương miễn phí xem được khi chưa đăng nhập; chương trả phí cần token khách hàng đã mua sách."
+          }
+        },
+        {
+          "name": "File PDF đính kèm chương",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/books/{{bookId}}/chapters/{{chapterId}}/attachments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "{{bookId}}",
+                "chapters",
+                "{{chapterId}}",
+                "attachments"
+              ],
+              "query": []
+            },
+            "description": "Cùng quy tắc quyền như nội dung chương."
+          }
+        },
+        {
+          "name": "Danh sách thể loại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Danh sách tác giả",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/authors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "authors"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Tìm tác giả",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/authors/search?keyword=&page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "authors",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "keyword",
+                  "value": "",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Chi tiết tác giả",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/authors/{{authorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "authors",
+                "{{authorId}}"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Đánh giá của sách",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/{{bookId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "{{bookId}}"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Đánh giá theo trang",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/{{bookId}}/page?sort=newest&page=0&size=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "{{bookId}}",
+                "page"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "newest",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "3",
+                  "disabled": false
+                },
+                {
+                  "key": "rating",
+                  "value": "5",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "`sort`: newest (mặc định). `rating`: lọc 1–5 sao."
+          }
+        },
+        {
+          "name": "Tổng hợp đánh giá",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/{{bookId}}/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "{{bookId}}",
+                "summary"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        }
+      ],
+      "auth": {
+        "type": "noauth"
+      }
+    },
+    {
+      "name": "3. Khách hàng",
+      "description": "Cần đăng nhập khách hàng trước (thư mục 1). Token gắn tự động từ `{{customerToken}}`.",
+      "item": [
+        {
+          "name": "Hồ sơ",
+          "description": "",
+          "item": [
+            {
+              "name": "Xem hồ sơ",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Cập nhật hồ sơ",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile"
+                  ],
+                  "query": []
+                },
+                "description": "⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Nguyễn Văn A\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Đổi mật khẩu",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile/change-password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile",
+                    "change-password"
+                  ],
+                  "query": []
+                },
+                "description": "Mật khẩu mới 8–100 ký tự, có chữ thường, chữ hoa và chữ số.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"oldPassword\": \"{{customerPassword}}\",\n  \"newPassword\": \"MatKhauMoi1\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Xin URL tải ảnh đại diện",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/uploads/customer/sign-url",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "uploads",
+                    "customer",
+                    "sign-url"
+                  ],
+                  "query": []
+                },
+                "description": "Trả signed URL của Google Cloud Storage. Bước tiếp: PUT file lên URL đó, rồi gọi \"Cập nhật ảnh đại diện\" với `path` nhận được. Ảnh tối đa 2 MB (jpg, jpeg, png, webp).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"IMAGE\",\n  \"fileName\": \"avatar.jpg\",\n  \"size\": 120000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Cập nhật ảnh đại diện",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/profile/avatar",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "profile",
+                    "avatar"
+                  ],
+                  "query": []
+                },
+                "description": "⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"avatarPath\": \"images/<uuid>.jpg\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sách của tôi",
+          "description": "",
+          "item": [
+            {
+              "name": "Sách đã mua",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/books",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "books"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Đã sở hữu sách?",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/books/{{bookId}}/check",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "books",
+                    "{{bookId}}",
+                    "check"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Gợi ý sách",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/recommendations?limit=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "recommendations"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "10",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Tiến độ nghe của sách",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/books/{{bookId}}/progress",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "books",
+                    "{{bookId}}",
+                    "progress"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Lưu tiến độ nghe chương",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/books/{{bookId}}/chapters/{{chapterId}}/progress",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "books",
+                    "{{bookId}}",
+                    "chapters",
+                    "{{chapterId}}",
+                    "progress"
+                  ],
+                  "query": []
+                },
+                "description": "`lastPlayAt`: giây đã nghe.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"lastPlayAt\": 120,\n  \"isComplete\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Yêu thích",
+          "description": "",
+          "item": [
+            {
+              "name": "Danh sách yêu thích",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/book-favorite",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "book-favorite"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Đã yêu thích?",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/book-favorite/{{bookId}}/check",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "book-favorite",
+                    "{{bookId}}",
+                    "check"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Bật/tắt yêu thích",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/book-favorite/{{bookId}}/toggle",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "book-favorite",
+                    "{{bookId}}",
+                    "toggle"
+                  ],
+                  "query": []
+                },
+                "description": "Gọi lần nữa để hoàn tác.\n\n⚠️ Ghi dữ liệu thật trên production."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thanh toán (SePay)",
+          "description": "",
+          "item": [
+            {
+              "name": "Tạo / lấy đơn thanh toán",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/payments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "payments"
+                  ],
+                  "query": []
+                },
+                "description": "Tạo đơn `PENDING` và trả thông tin mã QR VietQR; nếu đã có đơn chờ thì trả lại đơn đó. Lưu `data.id` vào `paymentId`.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bookId\": \"{{bookId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "if (body && body.data) { pm.collectionVariables.set('paymentId', body.data.id); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Trạng thái đơn",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/payments/{{paymentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "payments",
+                    "{{paymentId}}"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Đơn đang chờ của sách",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/payments/pending/{{bookId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "payments",
+                    "pending",
+                    "{{bookId}}"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Đã mua sách?",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/payments/check/{{bookId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "payments",
+                    "check",
+                    "{{bookId}}"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đánh giá",
+          "description": "",
+          "item": [
+            {
+              "name": "Đánh giá của tôi",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/reviews/{{bookId}}/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "reviews",
+                    "{{bookId}}",
+                    "me"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Viết đánh giá",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/reviews",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "reviews"
+                  ],
+                  "query": []
+                },
+                "description": "Phải đã mua sách; mỗi khách một đánh giá cho một sách.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bookId\": {{bookId}},\n  \"rate\": 5,\n  \"content\": \"Sách hay, giọng đọc dễ nghe.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hỏi đáp chương với AI",
+          "description": "",
+          "item": [
+            {
+              "name": "Danh sách hội thoại của chương",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/books/{{bookId}}/chapters/{{chapterId}}/chat/conversations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "books",
+                    "{{bookId}}",
+                    "chapters",
+                    "{{chapterId}}",
+                    "chat",
+                    "conversations"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Tạo hội thoại",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/books/{{bookId}}/chapters/{{chapterId}}/chat/conversations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "books",
+                    "{{bookId}}",
+                    "chapters",
+                    "{{chapterId}}",
+                    "chat",
+                    "conversations"
+                  ],
+                  "query": []
+                },
+                "description": "Lưu `data.id` vào `conversationId`.\n\n⚠️ Ghi dữ liệu thật trên production."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "if (body && body.data) { pm.collectionVariables.set('conversationId', body.data.id); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tin nhắn của hội thoại",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/chat/conversations/{{conversationId}}/messages",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "chat",
+                    "conversations",
+                    "{{conversationId}}",
+                    "messages"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Gửi câu hỏi",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/customer/chat/conversations/{{conversationId}}/messages",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "customer",
+                    "chat",
+                    "conversations",
+                    "{{conversationId}}",
+                    "messages"
+                  ],
+                  "query": []
+                },
+                "description": "Gọi Gemini; câu hỏi tối đa 2000 ký tự.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Tóm tắt nội dung chương này giúp tôi.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{customerToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "4. Quản trị",
+      "description": "Cần đăng nhập quản trị (thư mục 1); các API có `@PreAuthorize(\"hasRole('ADMIN')\")`. Token gắn tự động từ `{{adminToken}}`.",
+      "item": [
+        {
+          "name": "Thống kê",
+          "description": "",
+          "item": [
+            {
+              "name": "Thống kê tổng quan",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/statistics?months=12",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "statistics"
+                  ],
+                  "query": [
+                    {
+                      "key": "months",
+                      "value": "12",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Xu hướng mua",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/statistics/purchases?period=MONTH",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "statistics",
+                    "purchases"
+                  ],
+                  "query": [
+                    {
+                      "key": "period",
+                      "value": "MONTH",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "`period`: WEEK | MONTH | QUARTER | YEAR | ALL."
+              }
+            },
+            {
+              "name": "Sách bán chạy",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/books/bestsellers?period=MONTH&page=0&size=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "bestsellers"
+                  ],
+                  "query": [
+                    {
+                      "key": "period",
+                      "value": "MONTH",
+                      "disabled": false
+                    },
+                    {
+                      "key": "page",
+                      "value": "0",
+                      "disabled": false
+                    },
+                    {
+                      "key": "size",
+                      "value": "10",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Thể loại bán chạy",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/categories/bestsellers?period=MONTH",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "categories",
+                    "bestsellers"
+                  ],
+                  "query": [
+                    {
+                      "key": "period",
+                      "value": "MONTH",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Sự kiện realtime (SSE)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "text/event-stream"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/events",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "events"
+                  ],
+                  "query": []
+                },
+                "description": "Server-Sent Events: luồng không kết thúc, dùng để cập nhật trạng thái xử lý sách. Postman hiển thị từng sự kiện; bấm Cancel để dừng."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tải file lên GCS",
+          "description": "Luồng chung: (1) xin signed URL, (2) PUT file lên URL đó với đúng Content-Type, (3) gửi `path` nhận được vào API tạo/sửa.",
+          "item": [
+            {
+              "name": "Xin URL tải file",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/uploads/sign-url",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "uploads",
+                    "sign-url"
+                  ],
+                  "query": []
+                },
+                "description": "`type`: IMAGE (≤ 2 MB) | AUDIO (≤ 100 MB) | VOICE_SAMPLE (≤ 5 MB) | PDF.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"PDF\",\n  \"fileName\": \"sach.pdf\",\n  \"size\": 1048576\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sách",
+          "description": "",
+          "item": [
+            {
+              "name": "Danh sách sách",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/books?page=0",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0",
+                      "disabled": false
+                    },
+                    {
+                      "key": "bookName",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "categoryId",
+                      "value": "{{categoryId}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "authorId",
+                      "value": "{{authorId}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "PUBLISHED",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Mọi trạng thái. `status`: PROCESSING | UNPUBLISHED | PUBLISHED | FAILED. `page` bắt buộc."
+              }
+            },
+            {
+              "name": "Chi tiết sách",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Tạo sách",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/books",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books"
+                  ],
+                  "query": []
+                },
+                "description": "`contentFile`, `coverImage` là path nhận từ /uploads/sign-url. Sau khi tạo, sách ở `PROCESSING` (OCR) rồi chuyển `UNPUBLISHED`.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Tên sách\",\n  \"price\": 99000,\n  \"description\": \"Mô tả sách\",\n  \"voiceId\": {{voiceId}},\n  \"categoryIds\": [{{categoryId}}],\n  \"authorIds\": [{{authorId}}],\n  \"contentFile\": \"pdfs/<uuid>.pdf\",\n  \"coverImage\": \"images/<uuid>.jpg\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sửa sách",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}"
+                  ],
+                  "query": []
+                },
+                "description": "Cùng body với Tạo sách.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Tên sách\",\n  \"price\": 99000,\n  \"description\": \"Mô tả sách\",\n  \"voiceId\": {{voiceId}},\n  \"categoryIds\": [{{categoryId}}],\n  \"authorIds\": [{{authorId}}],\n  \"contentFile\": \"pdfs/<uuid>.pdf\",\n  \"coverImage\": \"images/<uuid>.jpg\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Xuất bản",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}",
+                    "publish"
+                  ],
+                  "query": []
+                },
+                "description": "Mọi chương phải có audio.\n\n⚠️ Ghi dữ liệu thật trên production."
+              }
+            },
+            {
+              "name": "Gỡ xuất bản",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}/unpublish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}",
+                    "unpublish"
+                  ],
+                  "query": []
+                },
+                "description": "⚠️ Ghi dữ liệu thật trên production."
+              }
+            },
+            {
+              "name": "Xóa sách",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}"
+                  ],
+                  "query": []
+                },
+                "description": "Không xóa được sách đang xử lý.\n\n⚠️ Ghi dữ liệu thật trên production."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chương",
+          "description": "",
+          "item": [
+            {
+              "name": "Danh sách chương (admin)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}/chapters",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}",
+                    "chapters"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Thêm chương",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}/chapters",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}",
+                    "chapters"
+                  ],
+                  "query": []
+                },
+                "description": "⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Chương mới\",\n  \"chapterOrder\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sửa chương",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}/chapters/{{chapterId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}",
+                    "chapters",
+                    "{{chapterId}}"
+                  ],
+                  "query": []
+                },
+                "description": "Gửi trường nào sửa trường đó.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Tiêu đề mới\",\n  \"content\": \"Nội dung chương\",\n  \"chapterOrder\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Gộp chương",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}/chapters/merge",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}",
+                    "chapters",
+                    "merge"
+                  ],
+                  "query": []
+                },
+                "description": "Ít nhất 2 chương.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"chapterIds\": [\n    1,\n    2\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Tải audio chương lên",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}/chapters/{{chapterId}}/audio",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}",
+                    "chapters",
+                    "{{chapterId}}",
+                    "audio"
+                  ],
+                  "query": []
+                },
+                "description": "`audioPath` lấy từ /uploads/sign-url với type AUDIO; `duration` tính bằng giây.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"audioPath\": \"audios/<uuid>.mp3\",\n  \"duration\": 600\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Tạo audio bằng AI (TTS)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}/chapters/{{chapterId}}/audio",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}",
+                    "chapters",
+                    "{{chapterId}}",
+                    "audio"
+                  ],
+                  "query": []
+                },
+                "description": "Đưa vào hàng đợi RabbitMQ cho TTS worker. `speed`: 0.5–2.0.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bookId\": {{bookId}},\n  \"chapterId\": {{chapterId}},\n  \"speed\": 1.0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Xóa chương",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/books/{{bookId}}/chapters/{{chapterId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "books",
+                    "{{bookId}}",
+                    "chapters",
+                    "{{chapterId}}"
+                  ],
+                  "query": []
+                },
+                "description": "⚠️ Ghi dữ liệu thật trên production."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thể loại",
+          "description": "",
+          "item": [
+            {
+              "name": "Tìm thể loại",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/categories/search?keyword=&page=0&size=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "categories",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "keyword",
+                      "value": "",
+                      "disabled": false
+                    },
+                    {
+                      "key": "page",
+                      "value": "0",
+                      "disabled": false
+                    },
+                    {
+                      "key": "size",
+                      "value": "10",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Thêm thể loại",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "categories"
+                  ],
+                  "query": []
+                },
+                "description": "⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Thể loại mới\",\n  \"description\": \"Mô tả\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sửa thể loại",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "categories",
+                    "{{categoryId}}"
+                  ],
+                  "query": []
+                },
+                "description": "⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Tên mới\",\n  \"description\": \"Mô tả\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Xóa thể loại",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "categories",
+                    "{{categoryId}}"
+                  ],
+                  "query": []
+                },
+                "description": "Trả 409 nếu thể loại đang có sách.\n\n⚠️ Ghi dữ liệu thật trên production."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tác giả",
+          "description": "Xem danh sách/chi tiết/tìm kiếm ở thư mục Công khai.",
+          "item": [
+            {
+              "name": "Thêm tác giả",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/authors",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "authors"
+                  ],
+                  "query": []
+                },
+                "description": "`avatar` là path ảnh từ /uploads/sign-url.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Tên tác giả\",\n  \"bio\": \"Tiểu sử\",\n  \"avatar\": \"images/<uuid>.jpg\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sửa tác giả",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/authors/{{authorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "authors",
+                    "{{authorId}}"
+                  ],
+                  "query": []
+                },
+                "description": "⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Tên tác giả\",\n  \"bio\": \"Tiểu sử\",\n  \"avatar\": \"images/<uuid>.jpg\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Xóa tác giả",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/authors/{{authorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "authors",
+                    "{{authorId}}"
+                  ],
+                  "query": []
+                },
+                "description": "Trả 409 nếu tác giả đang có sách.\n\n⚠️ Ghi dữ liệu thật trên production."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Giọng đọc",
+          "description": "",
+          "item": [
+            {
+              "name": "Danh sách giọng",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/voice?page=0&size=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "voice"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0",
+                      "disabled": false
+                    },
+                    {
+                      "key": "size",
+                      "value": "10",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Thêm giọng",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/voice",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "voice"
+                  ],
+                  "query": []
+                },
+                "description": "`exampleAudio` là path từ /uploads/sign-url với type VOICE_SAMPLE.\n\n⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Giọng mới\",\n  \"description\": \"Mô tả\",\n  \"exampleAudio\": \"voices/<uuid>.wav\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Sửa giọng",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/voice/{{voiceId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "voice",
+                    "{{voiceId}}"
+                  ],
+                  "query": []
+                },
+                "description": "⚠️ Ghi dữ liệu thật trên production.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Giọng mới\",\n  \"description\": \"Mô tả\",\n  \"exampleAudio\": \"voices/<uuid>.wav\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Xóa giọng",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/voice/{{voiceId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "voice",
+                    "{{voiceId}}"
+                  ],
+                  "query": []
+                },
+                "description": "Bị chặn (4027) nếu giọng đang được sách dùng.\n\n⚠️ Ghi dữ liệu thật trên production."
+              }
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "5. Webhook",
+      "description": "Gọi server-to-server, không dùng JWT.",
+      "item": [
+        {
+          "name": "SePay webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-SePay-Signature",
+                "value": "<chữ ký>"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/sepay/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "sepay",
+                "webhook"
+              ],
+              "query": []
+            },
+            "description": "SePay gọi khi có giao dịch chuyển khoản; xác thực bằng header `X-SePay-Signature`. Không gọi tay trên production: request không có chữ ký hợp lệ sẽ bị từ chối, request hợp lệ sẽ xác nhận thanh toán thật.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://da.daidq.io.vn/api"
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "customerEmail",
+      "value": ""
+    },
+    {
+      "key": "customerPassword",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "customerToken",
+      "value": ""
+    },
+    {
+      "key": "bookId",
+      "value": "18"
+    },
+    {
+      "key": "chapterId",
+      "value": "181"
+    },
+    {
+      "key": "categoryId",
+      "value": "1"
+    },
+    {
+      "key": "authorId",
+      "value": "1"
+    },
+    {
+      "key": "voiceId",
+      "value": "1"
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "conversationId",
+      "value": ""
+    }
+  ]
+}
