@@ -410,7 +410,7 @@ public class ChapterServiceImpl implements ChapterService {
         }
         // Worker bản cũ không gửi jobId, hoặc mã trên Redis đã hết hạn: vẫn nhận kết quả, chỉ mất khả năng phát hiện job đã bị hủy
         String currentJobId = cache.get(jobKey(chapter.getId())).orElse(null);
-        if (result.getJobId() != null && currentJobId != null) {
+        if (result.getJobId() != null && currentJobId != null && !result.getJobId().equals(currentJobId)) {
             // Job đã bị hủy (gộp chương) hoặc đã bị thay bằng một lần tạo audio mới
             log.warn("TTS result of job {} for chapter {} is stale, ignoring", result.getJobId(), chapter.getId());
             return;
